@@ -900,9 +900,10 @@ Blockly.Blocks["arduino_rfid_stop"] = {
   }
 };
 
-// ========== GENERADOR ARDUINO ==========
-var Arduino = Blockly.Arduino || new Blockly.Generator("Arduino");
+// ========== GENERADOR ARDUINO (Blockly moderno usa .forBlock) ==========
+var Arduino = new Blockly.Generator("Arduino");
 Blockly.Arduino = Arduino;
+Arduino.forBlock = Object.create(null);
 Arduino.ORDER_ATOMIC = 0;
 Arduino.ORDER_NONE = 99;
 
@@ -918,7 +919,9 @@ Arduino.init = function(workspace) {
 
 Arduino.finish = function(code) {
   var definitions = [];
-  for (var name in this.definitions_) { definitions.push(this.definitions_[name]); }
+  for (var name in this.definitions_) {
+    definitions.push(this.definitions_[name]);
+  }
   this.definitions_ = Object.create(null);
   this.functionNames_ = Object.create(null);
   if (this.nameDB_) this.nameDB_.reset();
@@ -931,93 +934,95 @@ Arduino.scrub_ = function(block, code, opt_thisOnly) {
   return code + nextCode;
 };
 
-Arduino["arduino_setup_loop"] = function(block) {
-  var setupCode = Arduino.statementToCode(block, "SETUP");
-  var loopCode = Arduino.statementToCode(block, "LOOP");
+Arduino.forBlock["arduino_setup_loop"] = function(block, generator) {
+  var setupCode = generator.statementToCode(block, "SETUP");
+  var loopCode = generator.statementToCode(block, "LOOP");
   var autoSetup = "";
-  for (var name in Arduino.setups_) { autoSetup += Arduino.setups_[name]; }
+  for (var name in generator.setups_) {
+    autoSetup += generator.setups_[name];
+  }
   return "void setup(){\n" + autoSetup + (setupCode || "\n") + "}\n\nvoid loop(){\n" + (loopCode || "\n") + "}\n";
 };
 
-Arduino["arduino_pin_mode"] = function(block) {
+Arduino.forBlock["arduino_pin_mode"] = function(block) {
   return "pinMode(" + block.getFieldValue("PIN") + "," + block.getFieldValue("MODE") + ");\n";
 };
 
-Arduino["arduino_digital_write"] = function(block) {
+Arduino.forBlock["arduino_digital_write"] = function(block) {
   return "digitalWrite(" + block.getFieldValue("PIN") + "," + block.getFieldValue("STATE") + ");\n";
 };
 
-Arduino["arduino_digital_read"] = function(block) {
+Arduino.forBlock["arduino_digital_read"] = function(block) {
   return ["digitalRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_analog_write"] = function(block) {
+Arduino.forBlock["arduino_analog_write"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
-  var value = Arduino.valueToCode(block, "VALUE", Arduino.ORDER_ATOMIC) || "0";
+  var value = generator.valueToCode(block, "VALUE", Arduino.ORDER_ATOMIC) || "0";
   return "analogWrite(" + pin + "," + value + ");\n";
 };
 
-Arduino["arduino_analog_read"] = function(block) {
+Arduino.forBlock["arduino_analog_read"] = function(block) {
   return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_delay"] = function(block) {
-  var ms = Arduino.valueToCode(block, "MS", Arduino.ORDER_ATOMIC) || "1000";
+Arduino.forBlock["arduino_delay"] = function(block, generator) {
+  var ms = generator.valueToCode(block, "MS", Arduino.ORDER_ATOMIC) || "1000";
   return "delay(" + ms + ");\n";
 };
 
-Arduino["arduino_tone"] = function(block) {
+Arduino.forBlock["arduino_tone"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
-  var freq = Arduino.valueToCode(block, "FREQ", Arduino.ORDER_ATOMIC) || "1000";
-  var dur = Arduino.valueToCode(block, "DUR", Arduino.ORDER_ATOMIC) || "500";
+  var freq = generator.valueToCode(block, "FREQ", Arduino.ORDER_ATOMIC) || "1000";
+  var dur = generator.valueToCode(block, "DUR", Arduino.ORDER_ATOMIC) || "500";
   return "tone(" + pin + "," + freq + "," + dur + ");\n";
 };
 
-Arduino["arduino_no_tone"] = function(block) {
+Arduino.forBlock["arduino_no_tone"] = function(block) {
   return "noTone(" + block.getFieldValue("PIN") + ");\n";
 };
 
-Arduino["arduino_map"] = function(block) {
-  var val = Arduino.valueToCode(block, "VAL", Arduino.ORDER_NONE) || "0";
-  var fl = Arduino.valueToCode(block, "FROM_LOW", Arduino.ORDER_NONE) || "0";
-  var fh = Arduino.valueToCode(block, "FROM_HIGH", Arduino.ORDER_NONE) || "1023";
-  var tl = Arduino.valueToCode(block, "TO_LOW", Arduino.ORDER_NONE) || "0";
-  var th = Arduino.valueToCode(block, "TO_HIGH", Arduino.ORDER_NONE) || "255";
+Arduino.forBlock["arduino_map"] = function(block, generator) {
+  var val = generator.valueToCode(block, "VAL", Arduino.ORDER_NONE) || "0";
+  var fl = generator.valueToCode(block, "FROM_LOW", Arduino.ORDER_NONE) || "0";
+  var fh = generator.valueToCode(block, "FROM_HIGH", Arduino.ORDER_NONE) || "1023";
+  var tl = generator.valueToCode(block, "TO_LOW", Arduino.ORDER_NONE) || "0";
+  var th = generator.valueToCode(block, "TO_HIGH", Arduino.ORDER_NONE) || "255";
   return ["map(" + val + "," + fl + "," + fh + "," + tl + "," + th + ")", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_millis"] = function() {
+Arduino.forBlock["arduino_millis"] = function() {
   return ["millis()", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_servo_attach"] = function(block) {
+Arduino.forBlock["arduino_servo_attach"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
-  Arduino.definitions_["include_servo"] = "#include <Servo.h>";
-  Arduino.definitions_["var_servo"] = "Servo myServo;";
+  generator.definitions_["include_servo"] = "#include <Servo.h>";
+  generator.definitions_["var_servo"] = "Servo myServo;";
   return "myServo.attach(" + pin + ");\n";
 };
 
-Arduino["arduino_servo_write"] = function(block) {
-  var angle = Arduino.valueToCode(block, "ANGLE", Arduino.ORDER_ATOMIC) || "90";
-  Arduino.definitions_["include_servo"] = "#include <Servo.h>";
-  Arduino.definitions_["var_servo"] = "Servo myServo;";
+Arduino.forBlock["arduino_servo_write"] = function(block, generator) {
+  var angle = generator.valueToCode(block, "ANGLE", Arduino.ORDER_ATOMIC) || "90";
+  generator.definitions_["include_servo"] = "#include <Servo.h>";
+  generator.definitions_["var_servo"] = "Servo myServo;";
   return "myServo.write(" + angle + ");\n";
 };
 
-Arduino["arduino_servo360_write"] = function(block) {
+Arduino.forBlock["arduino_servo360_write"] = function(block, generator) {
   var dir = block.getFieldValue("DIR");
-  var speed = Arduino.valueToCode(block, "SPEED", Arduino.ORDER_ATOMIC) || "0";
-  Arduino.definitions_["include_servo"] = "#include <Servo.h>";
-  Arduino.definitions_["var_servo"] = "Servo myServo;";
+  var speed = generator.valueToCode(block, "SPEED", Arduino.ORDER_ATOMIC) || "0";
+  generator.definitions_["include_servo"] = "#include <Servo.h>";
+  generator.definitions_["var_servo"] = "Servo myServo;";
   if (dir === "ADELANTE") return "myServo.write(90 + (" + speed + " * 90 / 100));\n";
   if (dir === "ATRAS") return "myServo.write(90 - (" + speed + " * 90 / 100));\n";
   return "myServo.write(90);\n";
 };
 
-Arduino["arduino_ultrasonic_read"] = function(block) {
+Arduino.forBlock["arduino_ultrasonic_read"] = function(block, generator) {
   var trig = block.getFieldValue("TRIG");
   var echo = block.getFieldValue("ECHO");
-  Arduino.definitions_["func_ultrasonic"] = "long getDistance(int trigPin,int echoPin){\n" +
+  generator.definitions_["func_ultrasonic"] = "long getDistance(int trigPin,int echoPin){\n" +
     "  digitalWrite(trigPin,LOW);\n" +
     "  delayMicroseconds(2);\n" +
     "  digitalWrite(trigPin,HIGH);\n" +
@@ -1029,79 +1034,79 @@ Arduino["arduino_ultrasonic_read"] = function(block) {
   return ["getDistance(" + trig + "," + echo + ")", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_serial_begin"] = function(block) {
+Arduino.forBlock["arduino_serial_begin"] = function(block) {
   return "Serial.begin(" + block.getFieldValue("BAUD") + ");\n";
 };
 
-Arduino["arduino_serial_print"] = function(block) {
-  var text = Arduino.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
+Arduino.forBlock["arduino_serial_print"] = function(block, generator) {
+  var text = generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
   return "Serial.print(" + text + ");\n";
 };
 
-Arduino["arduino_serial_println"] = function(block) {
-  var text = Arduino.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
+Arduino.forBlock["arduino_serial_println"] = function(block, generator) {
+  var text = generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
   return "Serial.println(" + text + ");\n";
 };
 
-Arduino["arduino_dht_temp"] = function(block) {
+Arduino.forBlock["arduino_dht_temp"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
   var type = block.getFieldValue("TYPE");
-  Arduino.definitions_["include_dht"] = "#include <DHT.h>";
-  Arduino.definitions_["var_dht_" + pin] = "DHT dht_" + pin + "(" + pin + "," + type + ");";
-  Arduino.setups_["dht_begin_" + pin] = "  dht_" + pin + ".begin();\n";
+  generator.definitions_["include_dht"] = "#include <DHT.h>";
+  generator.definitions_["var_dht_" + pin] = "DHT dht_" + pin + "(" + pin + "," + type + ");";
+  generator.setups_["dht_begin_" + pin] = "  dht_" + pin + ".begin();\n";
   return ["dht_" + pin + ".readTemperature()", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_dht_hum"] = function(block) {
+Arduino.forBlock["arduino_dht_hum"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
   var type = block.getFieldValue("TYPE");
-  Arduino.definitions_["include_dht"] = "#include <DHT.h>";
-  Arduino.definitions_["var_dht_" + pin] = "DHT dht_" + pin + "(" + pin + "," + type + ");";
-  Arduino.setups_["dht_begin_" + pin] = "  dht_" + pin + ".begin();\n";
+  generator.definitions_["include_dht"] = "#include <DHT.h>";
+  generator.definitions_["var_dht_" + pin] = "DHT dht_" + pin + "(" + pin + "," + type + ");";
+  generator.setups_["dht_begin_" + pin] = "  dht_" + pin + ".begin();\n";
   return ["dht_" + pin + ".readHumidity()", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_bmp_begin"] = function(block) {
+Arduino.forBlock["arduino_bmp_begin"] = function(block, generator) {
   var dir = block.getFieldValue("DIR");
-  Arduino.definitions_["include_wire"] = "#include <Wire.h>";
-  Arduino.definitions_["include_bmp"] = "#include <Adafruit_BMP280.h>";
-  Arduino.definitions_["var_bmp"] = "Adafruit_BMP280 bmp;";
+  generator.definitions_["include_wire"] = "#include <Wire.h>";
+  generator.definitions_["include_bmp"] = "#include <Adafruit_BMP280.h>";
+  generator.definitions_["var_bmp"] = "Adafruit_BMP280 bmp;";
   return "bmp.begin(" + dir + ");\n";
 };
 
-Arduino["arduino_bmp_temp"] = function() { return ["bmp.readTemperature()", Arduino.ORDER_ATOMIC]; };
-Arduino["arduino_bmp_pressure"] = function() { return ["(bmp.readPressure()/100.0)", Arduino.ORDER_ATOMIC]; };
-Arduino["arduino_bmp_altitude"] = function() { return ["bmp.readAltitude(1013.25)", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_bmp_temp"] = function() { return ["bmp.readTemperature()", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_bmp_pressure"] = function() { return ["(bmp.readPressure()/100.0)", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_bmp_altitude"] = function() { return ["bmp.readAltitude(1013.25)", Arduino.ORDER_ATOMIC]; };
 
-Arduino["arduino_mq_read"] = function(block) {
+Arduino.forBlock["arduino_mq_read"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
-  Arduino.setups_["mq_pinmode_" + pin] = "  pinMode(A" + pin + ",INPUT);\n";
+  generator.setups_["mq_pinmode_" + pin] = "  pinMode(A" + pin + ",INPUT);\n";
   return ["analogRead(A" + pin + ")", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_sound_read"] = function(block) {
+Arduino.forBlock["arduino_sound_read"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
-  Arduino.setups_["sound_pinmode_" + pin] = "  pinMode(A" + pin + ",INPUT);\n";
+  generator.setups_["sound_pinmode_" + pin] = "  pinMode(A" + pin + ",INPUT);\n";
   return ["analogRead(A" + pin + ")", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_pir_read"] = function(block) {
+Arduino.forBlock["arduino_pir_read"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
-  Arduino.setups_["pir_pinmode_" + pin] = "  pinMode(" + pin + ",INPUT);\n";
+  generator.setups_["pir_pinmode_" + pin] = "  pinMode(" + pin + ",INPUT);\n";
   return ["(digitalRead(" + pin + ")==HIGH)", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_ld2410_read"] = function(block) {
+Arduino.forBlock["arduino_ld2410_read"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
-  Arduino.setups_["ld2410_pinmode_" + pin] = "  pinMode(" + pin + ",INPUT);\n";
+  generator.setups_["ld2410_pinmode_" + pin] = "  pinMode(" + pin + ",INPUT);\n";
   return ["(digitalRead(" + pin + ")==HIGH)", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_vl53_begin"] = function() {
-  Arduino.definitions_["include_wire"] = "#include <Wire.h>";
-  Arduino.definitions_["include_vl53"] = "#include \"Adafruit_VL53L0X.h\"";
-  Arduino.definitions_["var_vl53"] = "Adafruit_VL53L0X vl53 = Adafruit_VL53L0X();";
-  Arduino.definitions_["func_vl53_read"] = "int leerVL53(){\n" +
+Arduino.forBlock["arduino_vl53_begin"] = function(block, generator) {
+  generator.definitions_["include_wire"] = "#include <Wire.h>";
+  generator.definitions_["include_vl53"] = "#include \"Adafruit_VL53L0X.h\"";
+  generator.definitions_["var_vl53"] = "Adafruit_VL53L0X vl53 = Adafruit_VL53L0X();";
+  generator.definitions_["func_vl53_read"] = "int leerVL53(){\n" +
     "  VL53L0X_RangingMeasurementData_t medida;\n" +
     "  vl53.rangingTest(&medida, false);\n" +
     "  if(medida.RangeStatus != 4){ return medida.RangeMilliMeter; }\n" +
@@ -1110,12 +1115,12 @@ Arduino["arduino_vl53_begin"] = function() {
   return "vl53.begin();\n";
 };
 
-Arduino["arduino_vl53_distance"] = function() { return ["leerVL53()", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_vl53_distance"] = function() { return ["leerVL53()", Arduino.ORDER_ATOMIC]; };
 
-Arduino["arduino_color_begin"] = function(block) {
+Arduino.forBlock["arduino_color_begin"] = function(block, generator) {
   var s0 = block.getFieldValue("S0"), s1 = block.getFieldValue("S1"), s2 = block.getFieldValue("S2"), s3 = block.getFieldValue("S3"), out = block.getFieldValue("OUT");
-  Arduino.definitions_["const_color_pins"] = "const int colorS0=" + s0 + ", colorS1=" + s1 + ", colorS2=" + s2 + ", colorS3=" + s3 + ", colorOUT=" + out + ";";
-  Arduino.definitions_["func_color_read"] = "int leerColor(int filtroS2,int filtroS3){\n" +
+  generator.definitions_["const_color_pins"] = "const int colorS0=" + s0 + ", colorS1=" + s1 + ", colorS2=" + s2 + ", colorS3=" + s3 + ", colorOUT=" + out + ";";
+  generator.definitions_["func_color_read"] = "int leerColor(int filtroS2,int filtroS3){\n" +
     "  digitalWrite(colorS2,filtroS2);\n" +
     "  digitalWrite(colorS3,filtroS3);\n" +
     "  unsigned long duracion = pulseIn(colorOUT,LOW);\n" +
@@ -1125,23 +1130,23 @@ Arduino["arduino_color_begin"] = function(block) {
   return "pinMode(colorS0,OUTPUT);\n  pinMode(colorS1,OUTPUT);\n  pinMode(colorS2,OUTPUT);\n  pinMode(colorS3,OUTPUT);\n  pinMode(colorOUT,INPUT);\n  digitalWrite(colorS0,HIGH);\n  digitalWrite(colorS1,LOW);\n";
 };
 
-Arduino["arduino_color_red"] = function() { return ["leerColor(LOW,LOW)", Arduino.ORDER_ATOMIC]; };
-Arduino["arduino_color_green"] = function() { return ["leerColor(HIGH,HIGH)", Arduino.ORDER_ATOMIC]; };
-Arduino["arduino_color_blue"] = function() { return ["leerColor(LOW,HIGH)", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_color_red"] = function() { return ["leerColor(LOW,LOW)", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_color_green"] = function() { return ["leerColor(HIGH,HIGH)", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_color_blue"] = function() { return ["leerColor(LOW,HIGH)", Arduino.ORDER_ATOMIC]; };
 
-Arduino["arduino_rfid_begin"] = function(block) {
+Arduino.forBlock["arduino_rfid_begin"] = function(block, generator) {
   var ss = block.getFieldValue("SS"), rst = block.getFieldValue("RST");
-  Arduino.definitions_["include_spi"] = "#include <SPI.h>";
-  Arduino.definitions_["include_rfid"] = "#include <MFRC522.h>";
-  Arduino.definitions_["var_rfid"] = "MFRC522 rfid(" + ss + "," + rst + ");";
-  Arduino.setups_["rfid_begin"] = "  SPI.begin();\n  rfid.PCD_Init();\n";
+  generator.definitions_["include_spi"] = "#include <SPI.h>";
+  generator.definitions_["include_rfid"] = "#include <MFRC522.h>";
+  generator.definitions_["var_rfid"] = "MFRC522 rfid(" + ss + "," + rst + ");";
+  generator.setups_["rfid_begin"] = "  SPI.begin();\n  rfid.PCD_Init();\n";
   return "";
 };
 
-Arduino["arduino_rfid_present"] = function() { return ["(rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial())", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_rfid_present"] = function() { return ["(rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial())", Arduino.ORDER_ATOMIC]; };
 
-Arduino["arduino_rfid_uid"] = function() {
-  Arduino.definitions_["func_rfid_uid"] = "String leerUID(){\n" +
+Arduino.forBlock["arduino_rfid_uid"] = function(block, generator) {
+  generator.definitions_["func_rfid_uid"] = "String leerUID(){\n" +
     "  String uid=\"\";\n" +
     "  for(byte i=0;i<rfid.uid.size;i++){\n" +
     "    if(rfid.uid.uidByte[i]<0x10) uid+=\"0\";\n" +
@@ -1154,58 +1159,58 @@ Arduino["arduino_rfid_uid"] = function() {
   return ["leerUID()", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_rfid_stop"] = function() { return "rfid.PICC_HaltA();\n  rfid.PCD_StopCrypto1();\n"; };
-Arduino["arduino_potentiometer"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
-Arduino["arduino_ldr"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_rfid_stop"] = function() { return "rfid.PICC_HaltA();\n  rfid.PCD_StopCrypto1();\n"; };
+Arduino.forBlock["arduino_potentiometer"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_ldr"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
 
-Arduino["arduino_button"] = function(block) {
+Arduino.forBlock["arduino_button"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
-  Arduino.setups_["btn_" + pin] = "  pinMode(" + pin + ",INPUT_PULLUP);\n";
+  generator.setups_["btn_" + pin] = "  pinMode(" + pin + ",INPUT_PULLUP);\n";
   return ["(digitalRead(" + pin + ")==LOW)", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_rgb"] = function(block) {
+Arduino.forBlock["arduino_rgb"] = function(block, generator) {
   var r = block.getFieldValue("R"), g = block.getFieldValue("G"), b = block.getFieldValue("B");
-  var rval = Arduino.valueToCode(block, "RVAL", Arduino.ORDER_ATOMIC) || "0";
-  var gval = Arduino.valueToCode(block, "GVAL", Arduino.ORDER_ATOMIC) || "0";
-  var bval = Arduino.valueToCode(block, "BVAL", Arduino.ORDER_ATOMIC) || "0";
-  Arduino.setups_["rgb_r_" + r] = "  pinMode(" + r + ",OUTPUT);\n";
-  Arduino.setups_["rgb_g_" + g] = "  pinMode(" + g + ",OUTPUT);\n";
-  Arduino.setups_["rgb_b_" + b] = "  pinMode(" + b + ",OUTPUT);\n";
+  var rval = generator.valueToCode(block, "RVAL", Arduino.ORDER_ATOMIC) || "0";
+  var gval = generator.valueToCode(block, "GVAL", Arduino.ORDER_ATOMIC) || "0";
+  var bval = generator.valueToCode(block, "BVAL", Arduino.ORDER_ATOMIC) || "0";
+  generator.setups_["rgb_r_" + r] = "  pinMode(" + r + ",OUTPUT);\n";
+  generator.setups_["rgb_g_" + g] = "  pinMode(" + g + ",OUTPUT);\n";
+  generator.setups_["rgb_b_" + b] = "  pinMode(" + b + ",OUTPUT);\n";
   return "analogWrite(" + r + "," + rval + ");\nanalogWrite(" + g + "," + gval + ");\nanalogWrite(" + b + "," + bval + ");\n";
 };
 
-Arduino["arduino_motor"] = function(block) {
+Arduino.forBlock["arduino_motor"] = function(block, generator) {
   var in1 = block.getFieldValue("IN1"), in2 = block.getFieldValue("IN2"), dir = block.getFieldValue("DIR");
-  var speed = Arduino.valueToCode(block, "SPEED", Arduino.ORDER_ATOMIC) || "255";
-  Arduino.setups_["motor_in1_" + in1] = "  pinMode(" + in1 + ",OUTPUT);\n";
-  Arduino.setups_["motor_in2_" + in2] = "  pinMode(" + in2 + ",OUTPUT);\n";
+  var speed = generator.valueToCode(block, "SPEED", Arduino.ORDER_ATOMIC) || "255";
+  generator.setups_["motor_in1_" + in1] = "  pinMode(" + in1 + ",OUTPUT);\n";
+  generator.setups_["motor_in2_" + in2] = "  pinMode(" + in2 + ",OUTPUT);\n";
   if (dir === "FORWARD") return "digitalWrite(" + in1 + ",HIGH);\ndigitalWrite(" + in2 + ",LOW);\nanalogWrite(" + in1 + "," + speed + ");\n";
   if (dir === "BACKWARD") return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",HIGH);\nanalogWrite(" + in2 + "," + speed + ");\n";
   return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",LOW);\n";
 };
 
-Arduino["arduino_joystick_x"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
-Arduino["arduino_joystick_y"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_joystick_x"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_joystick_y"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
 
-Arduino["arduino_joystick_button"] = function(block) {
+Arduino.forBlock["arduino_joystick_button"] = function(block, generator) {
   var pin = block.getFieldValue("PIN");
-  Arduino.setups_["joy_btn_" + pin] = "  pinMode(" + pin + ",INPUT_PULLUP);\n";
+  generator.setups_["joy_btn_" + pin] = "  pinMode(" + pin + ",INPUT_PULLUP);\n";
   return ["(digitalRead(" + pin + ")==LOW)", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_bt_begin"] = function(block) {
+Arduino.forBlock["arduino_bt_begin"] = function(block, generator) {
   var rx = block.getFieldValue("RX"), tx = block.getFieldValue("TX"), baud = block.getFieldValue("BAUD");
-  Arduino.definitions_["include_softserial"] = "#include <SoftwareSerial.h>";
-  Arduino.definitions_["var_bt"] = "SoftwareSerial BT(" + rx + "," + tx + ");";
+  generator.definitions_["include_softserial"] = "#include <SoftwareSerial.h>";
+  generator.definitions_["var_bt"] = "SoftwareSerial BT(" + rx + "," + tx + ");";
   return "BT.begin(" + baud + ");\n";
 };
 
-Arduino["arduino_bt_available"] = function() { return ["(BT.available()>0)", Arduino.ORDER_ATOMIC]; };
-Arduino["arduino_bt_read"] = function() { return ["BT.read()", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_bt_available"] = function() { return ["(BT.available()>0)", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["arduino_bt_read"] = function() { return ["BT.read()", Arduino.ORDER_ATOMIC]; };
 
-Arduino["arduino_bt_read_string"] = function() {
-  Arduino.definitions_["func_bt_readstring"] = "String readBT(){\n" +
+Arduino.forBlock["arduino_bt_read_string"] = function(block, generator) {
+  generator.definitions_["func_bt_readstring"] = "String readBT(){\n" +
     "  String data=\"\";\n" +
     "  while(BT.available()){\n" +
     "    char c=BT.read();\n" +
@@ -1219,18 +1224,18 @@ Arduino["arduino_bt_read_string"] = function() {
   return ["readBT()", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_bt_print"] = function(block) {
-  var text = Arduino.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
+Arduino.forBlock["arduino_bt_print"] = function(block, generator) {
+  var text = generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
   return "BT.print(" + text + ");\n";
 };
 
-Arduino["arduino_bt_println"] = function(block) {
-  var text = Arduino.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
+Arduino.forBlock["arduino_bt_println"] = function(block, generator) {
+  var text = generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
   return "BT.println(" + text + ");\n";
 };
 
-Arduino["arduino_bt_leer_texto"] = function() {
-  Arduino.definitions_["func_bt_readstring"] = "String readBT(){\n" +
+Arduino.forBlock["arduino_bt_leer_texto"] = function(block, generator) {
+  generator.definitions_["func_bt_readstring"] = "String readBT(){\n" +
     "  String data=\"\";\n" +
     "  while(BT.available()){\n" +
     "    char c=BT.read();\n" +
@@ -1241,73 +1246,73 @@ Arduino["arduino_bt_leer_texto"] = function() {
     "  data.trim();\n" +
     "  return data;\n" +
     "}";
-  Arduino.definitions_["var_bttexto"] = "String btTexto = \"\";";
+  generator.definitions_["var_bttexto"] = "String btTexto = \"\";";
   return "btTexto = readBT();\n";
 };
 
-Arduino["arduino_bt_texto"] = function() {
-  Arduino.definitions_["var_bttexto"] = "String btTexto = \"\";";
+Arduino.forBlock["arduino_bt_texto"] = function(block, generator) {
+  generator.definitions_["var_bttexto"] = "String btTexto = \"\";";
   return ["btTexto", Arduino.ORDER_ATOMIC];
 };
 
-Arduino["arduino_oled_begin"] = function(block) {
+Arduino.forBlock["arduino_oled_begin"] = function(block, generator) {
   var dir = block.getFieldValue("DIR");
-  Arduino.definitions_["include_wire"] = "#include <Wire.h>";
-  Arduino.definitions_["include_gfx"] = "#include <Adafruit_GFX.h>";
-  Arduino.definitions_["include_oled"] = "#include <Adafruit_SSD1306.h>";
-  Arduino.definitions_["var_oled"] = "Adafruit_SSD1306 oled(128, 64, &Wire, -1);";
+  generator.definitions_["include_wire"] = "#include <Wire.h>";
+  generator.definitions_["include_gfx"] = "#include <Adafruit_GFX.h>";
+  generator.definitions_["include_oled"] = "#include <Adafruit_SSD1306.h>";
+  generator.definitions_["var_oled"] = "Adafruit_SSD1306 oled(128, 64, &Wire, -1);";
   return "oled.begin(SSD1306_SWITCHCAPVCC, " + dir + ");\n  oled.clearDisplay();\n  oled.setTextSize(1);\n  oled.setTextColor(SSD1306_WHITE);\n  oled.display();\n";
 };
 
-Arduino["arduino_oled_clear"] = function() { return "oled.clearDisplay();\n  oled.display();\n"; };
+Arduino.forBlock["arduino_oled_clear"] = function() { return "oled.clearDisplay();\n  oled.display();\n"; };
 
-Arduino["arduino_oled_print"] = function(block) {
+Arduino.forBlock["arduino_oled_print"] = function(block, generator) {
   var line = block.getFieldValue("LINE");
-  var text = Arduino.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
+  var text = generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
   return "oled.setCursor(0," + (line * 8) + ");\n  oled.print(" + text + ");\n  oled.display();\n";
 };
 
-Arduino["arduino_lcd_begin"] = function(block) {
+Arduino.forBlock["arduino_lcd_begin"] = function(block, generator) {
   var dir = block.getFieldValue("DIR");
-  Arduino.definitions_["include_wire"] = "#include <Wire.h>";
-  Arduino.definitions_["include_lcd"] = "#include <LiquidCrystal_I2C.h>";
-  Arduino.definitions_["var_lcd"] = "LiquidCrystal_I2C lcd(" + dir + ", 16, 2);";
+  generator.definitions_["include_wire"] = "#include <Wire.h>";
+  generator.definitions_["include_lcd"] = "#include <LiquidCrystal_I2C.h>";
+  generator.definitions_["var_lcd"] = "LiquidCrystal_I2C lcd(" + dir + ", 16, 2);";
   return "lcd.init();\n  lcd.backlight();\n";
 };
 
-Arduino["arduino_lcd_clear"] = function() { return "lcd.clear();\n"; };
+Arduino.forBlock["arduino_lcd_clear"] = function() { return "lcd.clear();\n"; };
 
-Arduino["arduino_lcd_print"] = function(block) {
+Arduino.forBlock["arduino_lcd_print"] = function(block, generator) {
   var col = block.getFieldValue("COL"), row = block.getFieldValue("ROW");
-  var text = Arduino.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
+  var text = generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
   return "lcd.setCursor(" + col + "," + row + ");\n  lcd.print(" + text + ");\n";
 };
 
-Arduino["arduino_neopixel_begin"] = function(block) {
+Arduino.forBlock["arduino_neopixel_begin"] = function(block, generator) {
   var pin = block.getFieldValue("PIN"), count = block.getFieldValue("COUNT");
-  Arduino.definitions_["include_neopixel"] = "#include <Adafruit_NeoPixel.h>";
-  Arduino.definitions_["var_strip"] = "Adafruit_NeoPixel strip(" + count + ", " + pin + ", NEO_GRB + NEO_KHZ800);";
+  generator.definitions_["include_neopixel"] = "#include <Adafruit_NeoPixel.h>";
+  generator.definitions_["var_strip"] = "Adafruit_NeoPixel strip(" + count + ", " + pin + ", NEO_GRB + NEO_KHZ800);";
   return "strip.begin();\n  strip.show();\n";
 };
 
-Arduino["arduino_neopixel_color"] = function(block) {
+Arduino.forBlock["arduino_neopixel_color"] = function(block, generator) {
   var index = block.getFieldValue("INDEX");
-  var r = Arduino.valueToCode(block, "RVAL", Arduino.ORDER_ATOMIC) || "0";
-  var g = Arduino.valueToCode(block, "GVAL", Arduino.ORDER_ATOMIC) || "0";
-  var b = Arduino.valueToCode(block, "BVAL", Arduino.ORDER_ATOMIC) || "0";
+  var r = generator.valueToCode(block, "RVAL", Arduino.ORDER_ATOMIC) || "0";
+  var g = generator.valueToCode(block, "GVAL", Arduino.ORDER_ATOMIC) || "0";
+  var b = generator.valueToCode(block, "BVAL", Arduino.ORDER_ATOMIC) || "0";
   return "strip.setPixelColor(" + index + ", strip.Color(" + r + "," + g + "," + b + "));\n  strip.show();\n";
 };
 
-Arduino["arduino_neopixel_fill"] = function(block) {
-  var r = Arduino.valueToCode(block, "RVAL", Arduino.ORDER_ATOMIC) || "0";
-  var g = Arduino.valueToCode(block, "GVAL", Arduino.ORDER_ATOMIC) || "0";
-  var b = Arduino.valueToCode(block, "BVAL", Arduino.ORDER_ATOMIC) || "0";
+Arduino.forBlock["arduino_neopixel_fill"] = function(block, generator) {
+  var r = generator.valueToCode(block, "RVAL", Arduino.ORDER_ATOMIC) || "0";
+  var g = generator.valueToCode(block, "GVAL", Arduino.ORDER_ATOMIC) || "0";
+  var b = generator.valueToCode(block, "BVAL", Arduino.ORDER_ATOMIC) || "0";
   return "strip.fill(strip.Color(" + r + "," + g + "," + b + "));\n  strip.show();\n";
 };
 
-Arduino["arduino_neopixel_apagar"] = function() { return "strip.clear();\n  strip.show();\n"; };
+Arduino.forBlock["arduino_neopixel_apagar"] = function() { return "strip.clear();\n  strip.show();\n"; };
 
-Arduino["arduino_melodia"] = function(block) {
+Arduino.forBlock["arduino_melodia"] = function(block) {
   var tune = block.getFieldValue("TUNE"), pin = block.getFieldValue("PIN"), code = "";
   if (tune === "CUMPLE") {
     var notas = [392,392,440,392,523,494];
@@ -1324,77 +1329,77 @@ Arduino["arduino_melodia"] = function(block) {
 };
 
 // --- Nativos ---
-Arduino["math_number"] = function(block) { return [String(Number(block.getFieldValue("NUM"))), Arduino.ORDER_ATOMIC]; };
-Arduino["math_arithmetic"] = function(block) {
+Arduino.forBlock["math_number"] = function(block) { return [String(Number(block.getFieldValue("NUM"))), Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["math_arithmetic"] = function(block, generator) {
   var OPS = { "ADD": ["+", 4], "MINUS": ["-", 4], "MULTIPLY": ["*", 3], "DIVIDE": ["/", 3], "POWER": ["^", 99] };
   var t = OPS[block.getFieldValue("OP")];
-  var a = Arduino.valueToCode(block, "A", t[1]) || "0", b = Arduino.valueToCode(block, "B", t[1]) || "0";
+  var a = generator.valueToCode(block, "A", t[1]) || "0", b = generator.valueToCode(block, "B", t[1]) || "0";
   return [a + " " + t[0] + " " + b, t[1]];
 };
-Arduino["math_random_int"] = function(block) {
-  var a = Arduino.valueToCode(block, "FROM", Arduino.ORDER_NONE) || "0", b = Arduino.valueToCode(block, "TO", Arduino.ORDER_NONE) || "0";
+Arduino.forBlock["math_random_int"] = function(block, generator) {
+  var a = generator.valueToCode(block, "FROM", Arduino.ORDER_NONE) || "0", b = generator.valueToCode(block, "TO", Arduino.ORDER_NONE) || "0";
   return ["random(" + a + "," + b + "+1)", Arduino.ORDER_ATOMIC];
 };
 Arduino.quote_ = function(string) {
   return '"' + string.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n") + '"';
 };
-Arduino["text"] = function(block) { return [Arduino.quote_(block.getFieldValue("TEXT")), Arduino.ORDER_ATOMIC]; };
-Arduino["text_join"] = function(block) {
+Arduino.forBlock["text"] = function(block) { return [Arduino.quote_(block.getFieldValue("TEXT")), Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["text_join"] = function(block, generator) {
   var n = 0, parts = [];
   while (block.getInput("ADD" + n)) {
-    var part = Arduino.valueToCode(block, "ADD" + n, Arduino.ORDER_NONE);
+    var part = generator.valueToCode(block, "ADD" + n, Arduino.ORDER_NONE);
     if (part) parts.push("String(" + part + ")");
     n++;
   }
   return [parts.length ? parts.join(" + ") : "\"\"", Arduino.ORDER_ATOMIC];
 };
-Arduino["logic_compare"] = function(block) {
+Arduino.forBlock["logic_compare"] = function(block, generator) {
   var OPS = {"EQ":"==","NEQ":"!=","LT":"<","LTE":"<=","GT":">","GTE":">="};
-  var a = Arduino.valueToCode(block, "A", 6) || "0", b = Arduino.valueToCode(block, "B", 6) || "0";
+  var a = generator.valueToCode(block, "A", 6) || "0", b = generator.valueToCode(block, "B", 6) || "0";
   return [a + " " + OPS[block.getFieldValue("OP")] + " " + b, 6];
 };
-Arduino["logic_operation"] = function(block) {
+Arduino.forBlock["logic_operation"] = function(block, generator) {
   var op = (block.getFieldValue("OP") == "AND") ? "&&" : "||", order = (op == "&&") ? 11 : 12;
-  var a = Arduino.valueToCode(block, "A", order) || "false", b = Arduino.valueToCode(block, "B", order) || "false";
+  var a = generator.valueToCode(block, "A", order) || "false", b = generator.valueToCode(block, "B", order) || "false";
   return [a + " " + op + " " + b, order];
 };
-Arduino["logic_negate"] = function(block) { return ["!" + (Arduino.valueToCode(block, "BOOL", 2) || "false"), 2]; };
-Arduino["logic_boolean"] = function(block) { return [(block.getFieldValue("BOOL") == "TRUE") ? "true" : "false", Arduino.ORDER_ATOMIC]; };
-Arduino["controls_if"] = function(block) {
+Arduino.forBlock["logic_negate"] = function(block, generator) { return ["!" + (generator.valueToCode(block, "BOOL", 2) || "false"), 2]; };
+Arduino.forBlock["logic_boolean"] = function(block) { return [(block.getFieldValue("BOOL") == "TRUE") ? "true" : "false", Arduino.ORDER_ATOMIC]; };
+Arduino.forBlock["controls_if"] = function(block, generator) {
   var n = 0, code = "";
   do {
-    var condCode = Arduino.valueToCode(block, "IF" + n, Arduino.ORDER_NONE) || "false";
-    var branchCode = Arduino.statementToCode(block, "DO" + n);
+    var condCode = generator.valueToCode(block, "IF" + n, Arduino.ORDER_NONE) || "false";
+    var branchCode = generator.statementToCode(block, "DO" + n);
     code += (n == 0 ? "" : "else ") + "if (" + condCode + "){\n" + branchCode + "}";
     n++;
   } while (block.getInput("IF" + n));
-  if (block.getInput("ELSE")) code += "else {\n" + Arduino.statementToCode(block, "ELSE") + "}";
+  if (block.getInput("ELSE")) code += "else {\n" + generator.statementToCode(block, "ELSE") + "}";
   return code + "\n";
 };
-Arduino["controls_ifelse"] = Arduino["controls_if"];
-Arduino["controls_repeat_ext"] = function(block) {
-  var repeats = Arduino.valueToCode(block, "TIMES", 4) || "0";
-  return "for (int i=0;i<" + repeats + ";i++){\n" + Arduino.statementToCode(block, "DO") + "}\n";
+Arduino.forBlock["controls_ifelse"] = Arduino.forBlock["controls_if"];
+Arduino.forBlock["controls_repeat_ext"] = function(block, generator) {
+  var repeats = generator.valueToCode(block, "TIMES", 4) || "0";
+  return "for (int i=0;i<" + repeats + ";i++){\n" + generator.statementToCode(block, "DO") + "}\n";
 };
-Arduino["controls_whileUntil"] = function(block) {
-  var arg = Arduino.valueToCode(block, "BOOL", Arduino.ORDER_NONE) || "false";
+Arduino.forBlock["controls_whileUntil"] = function(block, generator) {
+  var arg = generator.valueToCode(block, "BOOL", Arduino.ORDER_NONE) || "false";
   if (block.getFieldValue("MODE") == "UNTIL") arg = "!" + arg;
-  return "while (" + arg + "){\n" + Arduino.statementToCode(block, "DO") + "}\n";
+  return "while (" + arg + "){\n" + generator.statementToCode(block, "DO") + "}\n";
 };
-Arduino["controls_for"] = function(block) {
-  var v = Arduino.nameDB_.getName(block.getFieldValue("VAR"), "VARIABLE");
-  var from = Arduino.valueToCode(block, "FROM", 14) || "0", to = Arduino.valueToCode(block, "TO", 14) || "0";
-  return "for (int " + v + "=" + from + ";" + v + "<=" + to + ";" + v + "++){\n" + Arduino.statementToCode(block, "DO") + "}\n";
+Arduino.forBlock["controls_for"] = function(block, generator) {
+  var v = generator.nameDB_.getName(block.getFieldValue("VAR"), "VARIABLE");
+  var from = generator.valueToCode(block, "FROM", 14) || "0", to = generator.valueToCode(block, "TO", 14) || "0";
+  return "for (int " + v + "=" + from + ";" + v + "<=" + to + ";" + v + "++){\n" + generator.statementToCode(block, "DO") + "}\n";
 };
-Arduino["variables_get"] = function(block) {
-  var v = Arduino.nameDB_.getName(block.getFieldValue("VAR"), "VARIABLE");
-  if (!Arduino.definitions_["var_decl_" + v]) Arduino.definitions_["var_decl_" + v] = "unsigned long " + v + " = 0;";
+Arduino.forBlock["variables_get"] = function(block, generator) {
+  var v = generator.nameDB_.getName(block.getFieldValue("VAR"), "VARIABLE");
+  if (!generator.definitions_["var_decl_" + v]) generator.definitions_["var_decl_" + v] = "unsigned long " + v + " = 0;";
   return [v, Arduino.ORDER_ATOMIC];
 };
-Arduino["variables_set"] = function(block) {
-  var val = Arduino.valueToCode(block, "VALUE", 14) || "0";
-  var v = Arduino.nameDB_.getName(block.getFieldValue("VAR"), "VARIABLE");
-  if (!Arduino.definitions_["var_decl_" + v]) Arduino.definitions_["var_decl_" + v] = "unsigned long " + v + ";";
+Arduino.forBlock["variables_set"] = function(block, generator) {
+  var val = generator.valueToCode(block, "VALUE", 14) || "0";
+  var v = generator.nameDB_.getName(block.getFieldValue("VAR"), "VARIABLE");
+  if (!generator.definitions_["var_decl_" + v]) generator.definitions_["var_decl_" + v] = "unsigned long " + v + ";";
   return v + " = " + val + ";\n";
 };
 
