@@ -1464,124 +1464,104 @@ function sleep(ms) {
   return new Promise(function(resolve) { setTimeout(resolve, ms); });
 }
 
-async function readExact(reader, count, timeoutMs) {
-  var out = new Uint8Array(count);
-  var offset = 0;
-  var deadline = Date.now() + (timeoutMs || 1500);
-
-  while (offset < count) {
-    var remaining = deadline - Date.now();
-    if (remaining <= 0) {
-      throw new Error("Tiempo agotado esperando respuesta del bootloader STK500.");
-    }
-    var timer = null;
+function crearLectorSTK(port) {
+  var reader = port.readable.getReader();
+  var buffer = [];
+  var activo = true;
+  (async function() {
     try {
-      var res = await Promise.race([
-        reader.read(),
-        new Promise(function(_, reject) {
-          timer = setTimeout(function() { reject(new Error("Timeout STK500")); }, remaining);
-        })
-      ]);
-      if (res.done) break;
-      if (res.value) {
-        for (var i = 0; i < res.value.length && offset < count; i++) {
-          out[offset++] = res.value[i];
-        }
+      while (activo) {
+        var r = await reader.read();
+        if (r.done) break;
+        if (r.value) for (var i = 0; i < r.value.length; i++) buffer.push(r.value[i]);
       }
-    } finally {
-      if (timer) clearTimeout(timer);
+    } catch (e) {}
+  })();
+  return {
+    limpiar: function() { buffer.length = 0; },
+    leer: async function(n, timeoutMs) {
+      var fin = Date.now() + timeoutMs;
+      while (buffer.length < n) {
+        if (Date.now() > fin) throw new Error("Timeout STK500");
+        await sleep(5);
+      }
+      return new Uint8Array(buffer.splice(0, n));
+    },
+    cerrar: async function() {
+      activo = false;
+      try { await reader.cancel(); } catch (e) {}
+      try { reader.releaseLock(); } catch (e) {}
     }
-  }
-  return out;
+  };
 }
 
-async function stk500Cmd(writer, reader, payload, expectedLen, timeoutMs) {
+async function stkCmd(writer, lector, payload, timeoutMs) {
+  lector.limpiar();
   await writer.write(payload);
-  return await readExact(reader, expectedLen, timeoutMs || 1000);
+  var resp = await lector.leer(2, timeoutMs || 1000);
+  if (resp[0] !== 0x14 || resp[1] !== 0x10) {
+    throw new Error("Respuesta inesperada del bootloader: " +
+      resp[0].toString(16) + " " + resp[1].toString(16));
+  }
+  return resp;
 }
 
 async function flashHexStk500(port, baudRate, hexText, onProgress) {
   await port.open({ baudRate: baudRate });
+  var writer = null, lector = null;
   try {
-    // Pulso DTR/RTS para reiniciar el Arduino Nano y activar el bootloader
-    await port.setSignals({ dataTerminalReady: false, requestToSend: false });
-    await sleep(60);
+    writer = port.writable.getWriter();
+    lector = crearLectorSTK(port);
+
+    // Reset del Nano via DTR/RTS
     await port.setSignals({ dataTerminalReady: true, requestToSend: true });
-    await sleep(60);
+    await sleep(250);
     await port.setSignals({ dataTerminalReady: false, requestToSend: false });
-    await sleep(80);
+    await sleep(50);
 
-    var writer = port.writable.getWriter();
-    var reader = port.readable.getReader();
-
-    try {
-      var STK_OK = 0x10;
-      var CRC_EOP = 0x20;
-      var synced = false;
-
-      for (var attempt = 0; attempt < 6; attempt++) {
-        try {
-          var resp = await stk500Cmd(writer, reader, new Uint8Array([0x30, CRC_EOP]), 2, 250);
-          if (resp[0] === STK_OK) { synced = true; break; }
-        } catch (_e) {}
-        await sleep(40);
-      }
-      if (!synced) {
-        throw new Error("No se sincronizo con el bootloader. Prueba cambiar entre Old Bootloader (57600) y New Bootloader (115200).");
-      }
-
-      // Entrar a modo programacion (0x50)
-      var progResp = await stk500Cmd(writer, reader, new Uint8Array([0x50, CRC_EOP]), 2, 1000);
-      if (progResp[0] !== STK_OK) {
-        throw new Error("El bootloader rechazo entrar en modo programacion.");
-      }
-
-      var flash = parseIntelHex(hexText);
-      var pageSize = 128;
-
-      for (var addr = 0; addr < flash.length; addr += pageSize) {
-        var wordAddr = addr >> 1;
-        var loadAddrCmd = new Uint8Array([
-          0x55,
-          wordAddr & 0xff,
-          (wordAddr >> 8) & 0xff,
-          CRC_EOP
-        ]);
-        var addrResp = await stk500Cmd(writer, reader, loadAddrCmd, 2, 1000);
-        if (addrResp[0] !== STK_OK) {
-          throw new Error("Error al establecer direccion 0x" + addr.toString(16));
-        }
-
-        var chunkLen = Math.min(pageSize, flash.length - addr);
-        var pgCmd = new Uint8Array(4 + chunkLen + 1);
-        pgCmd[0] = 0x64;
-        pgCmd[1] = (chunkLen >> 8) & 0xff;
-        pgCmd[2] = chunkLen & 0xff;
-        pgCmd[3] = 0x46; // 'F' Flash memory
-        pgCmd.set(flash.subarray(addr, addr + chunkLen), 4);
-        pgCmd[4 + chunkLen] = CRC_EOP;
-
-        var pgResp = await stk500Cmd(writer, reader, pgCmd, 2, 1500);
-        if (pgResp[0] !== STK_OK) {
-          throw new Error("Error escribiendo pagina en 0x" + addr.toString(16));
-        }
-
-        if (onProgress) {
-          onProgress(Math.min(100, Math.round(((addr + chunkLen) / flash.length) * 100)));
-        }
-      }
-
-      // Salir de modo programacion (0x51)
-      await stk500Cmd(writer, reader, new Uint8Array([0x51, CRC_EOP]), 2, 1000);
-    } finally {
-      try { reader.releaseLock(); } catch (_e) {}
-      try { writer.releaseLock(); } catch (_e) {}
+    var CRC_EOP = 0x20;
+    var synced = false;
+    for (var attempt = 0; attempt < 10; attempt++) {
+      try {
+        await stkCmd(writer, lector, new Uint8Array([0x30, CRC_EOP]), 300);
+        synced = true;
+        break;
+      } catch (_e) { await sleep(50); }
     }
+    if (!synced) {
+      throw new Error("No se sincronizo con el bootloader. Prueba cambiar entre Old Bootloader (57600) y New Bootloader (115200).");
+    }
+
+    await stkCmd(writer, lector, new Uint8Array([0x50, CRC_EOP]), 1000); // modo programacion
+
+    var flash = parseIntelHex(hexText);
+    var pageSize = 128;
+
+    for (var addr = 0; addr < flash.length; addr += pageSize) {
+      var wordAddr = addr >> 1;
+      await stkCmd(writer, lector,
+        new Uint8Array([0x55, wordAddr & 0xff, (wordAddr >> 8) & 0xff, CRC_EOP]), 1000);
+
+      var chunkLen = Math.min(pageSize, flash.length - addr);
+      var pgCmd = new Uint8Array(4 + chunkLen + 1);
+      pgCmd[0] = 0x64;
+      pgCmd[1] = (chunkLen >> 8) & 0xff;
+      pgCmd[2] = chunkLen & 0xff;
+      pgCmd[3] = 0x46;
+      pgCmd.set(flash.subarray(addr, addr + chunkLen), 4);
+      pgCmd[4 + chunkLen] = CRC_EOP;
+      await stkCmd(writer, lector, pgCmd, 1500);
+
+      if (onProgress) onProgress(Math.min(100, Math.round(((addr + chunkLen) / flash.length) * 100)));
+    }
+
+    await stkCmd(writer, lector, new Uint8Array([0x51, CRC_EOP]), 1000); // salir
   } finally {
+    if (lector) await lector.cerrar();
+    if (writer) { try { writer.releaseLock(); } catch (_e) {} }
     try { await port.close(); } catch (_e) {}
   }
 }
-
 async function subirAAduino() {
   if (!("serial" in navigator)) {
     showStatus("Tu navegador no soporta Web Serial API. Usa Chrome o Edge en HTTPS.", "err");
