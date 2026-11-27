@@ -18,6 +18,7 @@ h2{color:#333;margin-bottom:8px;font-size:22px;}
 .top-bar button,.controls button,.serial-controls button {padding:8px 14px;font-size:13px;cursor:pointer;border:none;border-radius:5px;font-weight:bold;transition:all 0.2s;}
 .top-bar button:hover,.controls button:hover,.serial-controls button:hover {transform:translateY(-1px);box-shadow:0 2px 6px rgba(0,0,0,0.15);}
 .controls {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;}
+.controls select {padding:8px 10px;font-size:13px;border-radius:5px;border:1px solid #bbb;background:#fff;color:#333;font-weight:600;}
 .btn-generar {background:#00979D;color:white;}
 .btn-descargar {background:#6c757d;color:white;}
 .btn-subir {background:#28a745;color:white;}
@@ -74,8 +75,12 @@ input[type="file"]{display:none;}
 <div class="controls">
 <button class="btn-generar" onclick="generarCodigo()">Generar Codigo</button>
 <button class="btn-descargar" onclick="descargarCodigo()">Descargar .ino</button>
+<select id="nanoTarget">
+  <option value="arduino:avr:nano:cpu=atmega328old|57600">Nano Old Bootloader (57600)</option>
+  <option value="arduino:avr:nano:cpu=atmega328|115200">Nano New Bootloader (115200)</option>
+</select>
 <button class="btn-subir" id="btnSubir" onclick="subirAAduino()">Subir a Arduino</button>
-<span class="hint">Usa Chrome o Edge en HTTPS/GitHub Pages</span>
+<span class="hint">Sin conector · Chrome/Edge</span>
 </div>
 <div id="statusArea"></div>
 <textarea id="codeArea" placeholder="El codigo Arduino aparecera aqui..."></textarea>
@@ -208,8 +213,8 @@ input[type="file"]{display:none;}
 <category name="Variables" colour="#FF8C1A" custom="VARIABLE"></category>
 </xml>
 <script>
-// Configura aqui la URL de tu compilador en la nube si lo despliegas (ej. "https://tu-compilador.onrender.com/compile")
-const COMPILER_ENDPOINT = "";
+// Reemplaza por la URL de tu servicio en Render (sin barra "/" al final)
+const COMPILER_URL = "https://TU-SERVICIO-RENDER.onrender.com";
 
 // ========== BLOQUES PERSONALIZADOS ==========
 Blockly.Blocks["arduino_setup_loop"] = {
@@ -900,7 +905,7 @@ Blockly.Blocks["arduino_rfid_stop"] = {
   }
 };
 
-// ========== GENERADOR ARDUINO (Blockly moderno usa .forBlock) ==========
+// ========== GENERADOR ARDUINO ==========
 var Arduino = new Blockly.Generator("Arduino");
 Blockly.Arduino = Arduino;
 Arduino.forBlock = Object.create(null);
@@ -919,9 +924,7 @@ Arduino.init = function(workspace) {
 
 Arduino.finish = function(code) {
   var definitions = [];
-  for (var name in this.definitions_) {
-    definitions.push(this.definitions_[name]);
-  }
+  for (var name in this.definitions_) definitions.push(this.definitions_[name]);
   this.definitions_ = Object.create(null);
   this.functionNames_ = Object.create(null);
   if (this.nameDB_) this.nameDB_.reset();
@@ -938,37 +941,22 @@ Arduino.forBlock["arduino_setup_loop"] = function(block, generator) {
   var setupCode = generator.statementToCode(block, "SETUP");
   var loopCode = generator.statementToCode(block, "LOOP");
   var autoSetup = "";
-  for (var name in generator.setups_) {
-    autoSetup += generator.setups_[name];
-  }
+  for (var name in generator.setups_) autoSetup += generator.setups_[name];
   return "void setup(){\n" + autoSetup + (setupCode || "\n") + "}\n\nvoid loop(){\n" + (loopCode || "\n") + "}\n";
 };
 
-Arduino.forBlock["arduino_pin_mode"] = function(block) {
-  return "pinMode(" + block.getFieldValue("PIN") + "," + block.getFieldValue("MODE") + ");\n";
-};
-
-Arduino.forBlock["arduino_digital_write"] = function(block) {
-  return "digitalWrite(" + block.getFieldValue("PIN") + "," + block.getFieldValue("STATE") + ");\n";
-};
-
-Arduino.forBlock["arduino_digital_read"] = function(block) {
-  return ["digitalRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC];
-};
+Arduino.forBlock["arduino_pin_mode"] = function(block) { return "pinMode(" + block.getFieldValue("PIN") + "," + block.getFieldValue("MODE") + ");\n"; };
+Arduino.forBlock["arduino_digital_write"] = function(block) { return "digitalWrite(" + block.getFieldValue("PIN") + "," + block.getFieldValue("STATE") + ");\n"; };
+Arduino.forBlock["arduino_digital_read"] = function(block) { return ["digitalRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
 
 Arduino.forBlock["arduino_analog_write"] = function(block, generator) {
-  var pin = block.getFieldValue("PIN");
-  var value = generator.valueToCode(block, "VALUE", Arduino.ORDER_ATOMIC) || "0";
-  return "analogWrite(" + pin + "," + value + ");\n";
+  return "analogWrite(" + block.getFieldValue("PIN") + "," + (generator.valueToCode(block, "VALUE", Arduino.ORDER_ATOMIC) || "0") + ");\n";
 };
 
-Arduino.forBlock["arduino_analog_read"] = function(block) {
-  return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC];
-};
+Arduino.forBlock["arduino_analog_read"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
 
 Arduino.forBlock["arduino_delay"] = function(block, generator) {
-  var ms = generator.valueToCode(block, "MS", Arduino.ORDER_ATOMIC) || "1000";
-  return "delay(" + ms + ");\n";
+  return "delay(" + (generator.valueToCode(block, "MS", Arduino.ORDER_ATOMIC) || "1000") + ");\n";
 };
 
 Arduino.forBlock["arduino_tone"] = function(block, generator) {
@@ -978,9 +966,7 @@ Arduino.forBlock["arduino_tone"] = function(block, generator) {
   return "tone(" + pin + "," + freq + "," + dur + ");\n";
 };
 
-Arduino.forBlock["arduino_no_tone"] = function(block) {
-  return "noTone(" + block.getFieldValue("PIN") + ");\n";
-};
+Arduino.forBlock["arduino_no_tone"] = function(block) { return "noTone(" + block.getFieldValue("PIN") + ");\n"; };
 
 Arduino.forBlock["arduino_map"] = function(block, generator) {
   var val = generator.valueToCode(block, "VAL", Arduino.ORDER_NONE) || "0";
@@ -991,22 +977,18 @@ Arduino.forBlock["arduino_map"] = function(block, generator) {
   return ["map(" + val + "," + fl + "," + fh + "," + tl + "," + th + ")", Arduino.ORDER_ATOMIC];
 };
 
-Arduino.forBlock["arduino_millis"] = function() {
-  return ["millis()", Arduino.ORDER_ATOMIC];
-};
+Arduino.forBlock["arduino_millis"] = function() { return ["millis()", Arduino.ORDER_ATOMIC]; };
 
 Arduino.forBlock["arduino_servo_attach"] = function(block, generator) {
-  var pin = block.getFieldValue("PIN");
   generator.definitions_["include_servo"] = "#include <Servo.h>";
   generator.definitions_["var_servo"] = "Servo myServo;";
-  return "myServo.attach(" + pin + ");\n";
+  return "myServo.attach(" + block.getFieldValue("PIN") + ");\n";
 };
 
 Arduino.forBlock["arduino_servo_write"] = function(block, generator) {
-  var angle = generator.valueToCode(block, "ANGLE", Arduino.ORDER_ATOMIC) || "90";
   generator.definitions_["include_servo"] = "#include <Servo.h>";
   generator.definitions_["var_servo"] = "Servo myServo;";
-  return "myServo.write(" + angle + ");\n";
+  return "myServo.write(" + (generator.valueToCode(block, "ANGLE", Arduino.ORDER_ATOMIC) || "90") + ");\n";
 };
 
 Arduino.forBlock["arduino_servo360_write"] = function(block, generator) {
@@ -1020,37 +1002,25 @@ Arduino.forBlock["arduino_servo360_write"] = function(block, generator) {
 };
 
 Arduino.forBlock["arduino_ultrasonic_read"] = function(block, generator) {
-  var trig = block.getFieldValue("TRIG");
-  var echo = block.getFieldValue("ECHO");
+  var trig = block.getFieldValue("TRIG"), echo = block.getFieldValue("ECHO");
   generator.definitions_["func_ultrasonic"] = "long getDistance(int trigPin,int echoPin){\n" +
-    "  digitalWrite(trigPin,LOW);\n" +
-    "  delayMicroseconds(2);\n" +
-    "  digitalWrite(trigPin,HIGH);\n" +
-    "  delayMicroseconds(10);\n" +
-    "  digitalWrite(trigPin,LOW);\n" +
-    "  long duration = pulseIn(echoPin,HIGH);\n" +
-    "  return duration * 0.034 / 2;\n" +
-    "}";
+    "  digitalWrite(trigPin,LOW);\n  delayMicroseconds(2);\n  digitalWrite(trigPin,HIGH);\n  delayMicroseconds(10);\n  digitalWrite(trigPin,LOW);\n" +
+    "  long duration = pulseIn(echoPin,HIGH);\n  return duration * 0.034 / 2;\n}";
   return ["getDistance(" + trig + "," + echo + ")", Arduino.ORDER_ATOMIC];
 };
 
-Arduino.forBlock["arduino_serial_begin"] = function(block) {
-  return "Serial.begin(" + block.getFieldValue("BAUD") + ");\n";
-};
+Arduino.forBlock["arduino_serial_begin"] = function(block) { return "Serial.begin(" + block.getFieldValue("BAUD") + ");\n"; };
 
 Arduino.forBlock["arduino_serial_print"] = function(block, generator) {
-  var text = generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
-  return "Serial.print(" + text + ");\n";
+  return "Serial.print(" + (generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"") + ");\n";
 };
 
 Arduino.forBlock["arduino_serial_println"] = function(block, generator) {
-  var text = generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
-  return "Serial.println(" + text + ");\n";
+  return "Serial.println(" + (generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"") + ");\n";
 };
 
 Arduino.forBlock["arduino_dht_temp"] = function(block, generator) {
-  var pin = block.getFieldValue("PIN");
-  var type = block.getFieldValue("TYPE");
+  var pin = block.getFieldValue("PIN"), type = block.getFieldValue("TYPE");
   generator.definitions_["include_dht"] = "#include <DHT.h>";
   generator.definitions_["var_dht_" + pin] = "DHT dht_" + pin + "(" + pin + "," + type + ");";
   generator.setups_["dht_begin_" + pin] = "  dht_" + pin + ".begin();\n";
@@ -1058,8 +1028,7 @@ Arduino.forBlock["arduino_dht_temp"] = function(block, generator) {
 };
 
 Arduino.forBlock["arduino_dht_hum"] = function(block, generator) {
-  var pin = block.getFieldValue("PIN");
-  var type = block.getFieldValue("TYPE");
+  var pin = block.getFieldValue("PIN"), type = block.getFieldValue("TYPE");
   generator.definitions_["include_dht"] = "#include <DHT.h>";
   generator.definitions_["var_dht_" + pin] = "DHT dht_" + pin + "(" + pin + "," + type + ");";
   generator.setups_["dht_begin_" + pin] = "  dht_" + pin + ".begin();\n";
@@ -1067,11 +1036,10 @@ Arduino.forBlock["arduino_dht_hum"] = function(block, generator) {
 };
 
 Arduino.forBlock["arduino_bmp_begin"] = function(block, generator) {
-  var dir = block.getFieldValue("DIR");
   generator.definitions_["include_wire"] = "#include <Wire.h>";
   generator.definitions_["include_bmp"] = "#include <Adafruit_BMP280.h>";
   generator.definitions_["var_bmp"] = "Adafruit_BMP280 bmp;";
-  return "bmp.begin(" + dir + ");\n";
+  return "bmp.begin(" + block.getFieldValue("DIR") + ");\n";
 };
 
 Arduino.forBlock["arduino_bmp_temp"] = function() { return ["bmp.readTemperature()", Arduino.ORDER_ATOMIC]; };
@@ -1106,12 +1074,7 @@ Arduino.forBlock["arduino_vl53_begin"] = function(block, generator) {
   generator.definitions_["include_wire"] = "#include <Wire.h>";
   generator.definitions_["include_vl53"] = "#include \"Adafruit_VL53L0X.h\"";
   generator.definitions_["var_vl53"] = "Adafruit_VL53L0X vl53 = Adafruit_VL53L0X();";
-  generator.definitions_["func_vl53_read"] = "int leerVL53(){\n" +
-    "  VL53L0X_RangingMeasurementData_t medida;\n" +
-    "  vl53.rangingTest(&medida, false);\n" +
-    "  if(medida.RangeStatus != 4){ return medida.RangeMilliMeter; }\n" +
-    "  return -1;\n" +
-    "}";
+  generator.definitions_["func_vl53_read"] = "int leerVL53(){\n  VL53L0X_RangingMeasurementData_t medida;\n  vl53.rangingTest(&medida, false);\n  if(medida.RangeStatus != 4){ return medida.RangeMilliMeter; }\n  return -1;\n}";
   return "vl53.begin();\n";
 };
 
@@ -1120,13 +1083,7 @@ Arduino.forBlock["arduino_vl53_distance"] = function() { return ["leerVL53()", A
 Arduino.forBlock["arduino_color_begin"] = function(block, generator) {
   var s0 = block.getFieldValue("S0"), s1 = block.getFieldValue("S1"), s2 = block.getFieldValue("S2"), s3 = block.getFieldValue("S3"), out = block.getFieldValue("OUT");
   generator.definitions_["const_color_pins"] = "const int colorS0=" + s0 + ", colorS1=" + s1 + ", colorS2=" + s2 + ", colorS3=" + s3 + ", colorOUT=" + out + ";";
-  generator.definitions_["func_color_read"] = "int leerColor(int filtroS2,int filtroS3){\n" +
-    "  digitalWrite(colorS2,filtroS2);\n" +
-    "  digitalWrite(colorS3,filtroS3);\n" +
-    "  unsigned long duracion = pulseIn(colorOUT,LOW);\n" +
-    "  if(duracion==0) return 0;\n" +
-    "  return 1000000UL/duracion;\n" +
-    "}";
+  generator.definitions_["func_color_read"] = "int leerColor(int filtroS2,int filtroS3){\n  digitalWrite(colorS2,filtroS2);\n  digitalWrite(colorS3,filtroS3);\n  unsigned long duracion = pulseIn(colorOUT,LOW);\n  if(duracion==0) return 0;\n  return 1000000UL/duracion;\n}";
   return "pinMode(colorS0,OUTPUT);\n  pinMode(colorS1,OUTPUT);\n  pinMode(colorS2,OUTPUT);\n  pinMode(colorS3,OUTPUT);\n  pinMode(colorOUT,INPUT);\n  digitalWrite(colorS0,HIGH);\n  digitalWrite(colorS1,LOW);\n";
 };
 
@@ -1146,16 +1103,7 @@ Arduino.forBlock["arduino_rfid_begin"] = function(block, generator) {
 Arduino.forBlock["arduino_rfid_present"] = function() { return ["(rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial())", Arduino.ORDER_ATOMIC]; };
 
 Arduino.forBlock["arduino_rfid_uid"] = function(block, generator) {
-  generator.definitions_["func_rfid_uid"] = "String leerUID(){\n" +
-    "  String uid=\"\";\n" +
-    "  for(byte i=0;i<rfid.uid.size;i++){\n" +
-    "    if(rfid.uid.uidByte[i]<0x10) uid+=\"0\";\n" +
-    "    uid+=String(rfid.uid.uidByte[i],HEX);\n" +
-    "    if(i<rfid.uid.size-1) uid+=\" \";\n" +
-    "  }\n" +
-    "  uid.toUpperCase();\n" +
-    "  return uid;\n" +
-    "}";
+  generator.definitions_["func_rfid_uid"] = "String leerUID(){\n  String uid=\"\";\n  for(byte i=0;i<rfid.uid.size;i++){\n    if(rfid.uid.uidByte[i]<0x10) uid+=\"0\";\n    uid+=String(rfid.uid.uidByte[i],HEX);\n    if(i<rfid.uid.size-1) uid+=\" \";\n  }\n  uid.toUpperCase();\n  return uid;\n}";
   return ["leerUID()", Arduino.ORDER_ATOMIC];
 };
 
@@ -1210,42 +1158,20 @@ Arduino.forBlock["arduino_bt_available"] = function() { return ["(BT.available()
 Arduino.forBlock["arduino_bt_read"] = function() { return ["BT.read()", Arduino.ORDER_ATOMIC]; };
 
 Arduino.forBlock["arduino_bt_read_string"] = function(block, generator) {
-  generator.definitions_["func_bt_readstring"] = "String readBT(){\n" +
-    "  String data=\"\";\n" +
-    "  while(BT.available()){\n" +
-    "    char c=BT.read();\n" +
-    "    if(c=='\\n') break;\n" +
-    "    data+=c;\n" +
-    "    delay(2);\n" +
-    "  }\n" +
-    "  data.trim();\n" +
-    "  return data;\n" +
-    "}";
+  generator.definitions_["func_bt_readstring"] = "String readBT(){\n  String data=\"\";\n  while(BT.available()){\n    char c=BT.read();\n    if(c=='\\n') break;\n    data+=c;\n    delay(2);\n  }\n  data.trim();\n  return data;\n}";
   return ["readBT()", Arduino.ORDER_ATOMIC];
 };
 
 Arduino.forBlock["arduino_bt_print"] = function(block, generator) {
-  var text = generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
-  return "BT.print(" + text + ");\n";
+  return "BT.print(" + (generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"") + ");\n";
 };
 
 Arduino.forBlock["arduino_bt_println"] = function(block, generator) {
-  var text = generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"";
-  return "BT.println(" + text + ");\n";
+  return "BT.println(" + (generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"") + ");\n";
 };
 
 Arduino.forBlock["arduino_bt_leer_texto"] = function(block, generator) {
-  generator.definitions_["func_bt_readstring"] = "String readBT(){\n" +
-    "  String data=\"\";\n" +
-    "  while(BT.available()){\n" +
-    "    char c=BT.read();\n" +
-    "    if(c=='\\n') break;\n" +
-    "    data+=c;\n" +
-    "    delay(2);\n" +
-    "  }\n" +
-    "  data.trim();\n" +
-    "  return data;\n" +
-    "}";
+  generator.definitions_["func_bt_readstring"] = "String readBT(){\n  String data=\"\";\n  while(BT.available()){\n    char c=BT.read();\n    if(c=='\\n') break;\n    data+=c;\n    delay(2);\n  }\n  data.trim();\n  return data;\n}";
   generator.definitions_["var_bttexto"] = "String btTexto = \"\";";
   return "btTexto = readBT();\n";
 };
@@ -1464,7 +1390,7 @@ function cargarProyecto(input) {
   input.value = "";
 }
 
-// ========== GENERAR / DESCARGAR / SUBIR ==========
+// ========== GENERAR / DESCARGAR / SUBIR (STK500v1 WEB SERIAL) ==========
 function generarCodigo() {
   try {
     var code = Arduino.workspaceToCode(workspace);
@@ -1494,29 +1420,221 @@ function descargarCodigo() {
   showStatus("Archivo .ino descargado.", "ok");
 }
 
+function parseIntelHex(hexText) {
+  var segments = [];
+  var upperBase = 0;
+  var maxAddr = 0;
+  var lines = hexText.split(/\r?\n/);
+
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i].trim();
+    if (!line || !line.startsWith(":")) continue;
+    var byteCount = parseInt(line.substr(1, 2), 16);
+    var address = parseInt(line.substr(3, 4), 16);
+    var recType = parseInt(line.substr(7, 2), 16);
+
+    if (recType === 0x00) {
+      var data = new Uint8Array(byteCount);
+      for (var b = 0; b < byteCount; b++) {
+        data[b] = parseInt(line.substr(9 + b * 2, 2), 16);
+      }
+      var fullAddr = upperBase + address;
+      segments.push({ addr: fullAddr, data: data });
+      if (fullAddr + byteCount > maxAddr) maxAddr = fullAddr + byteCount;
+    } else if (recType === 0x01) {
+      break;
+    } else if (recType === 0x02) {
+      var seg = parseInt(line.substr(9, 4), 16);
+      upperBase = seg << 4;
+    } else if (recType === 0x04) {
+      var ext = parseInt(line.substr(9, 4), 16);
+      upperBase = ext << 16;
+    }
+  }
+
+  var flash = new Uint8Array(maxAddr);
+  flash.fill(0xff);
+  for (var s = 0; s < segments.length; s++) {
+    flash.set(segments[s].data, segments[s].addr);
+  }
+  return flash;
+}
+
+function sleep(ms) {
+  return new Promise(function(resolve) { setTimeout(resolve, ms); });
+}
+
+async function readExact(reader, count, timeoutMs) {
+  var out = new Uint8Array(count);
+  var offset = 0;
+  var deadline = Date.now() + (timeoutMs || 1500);
+
+  while (offset < count) {
+    var remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      throw new Error("Tiempo agotado esperando respuesta del bootloader STK500.");
+    }
+    var timer = null;
+    try {
+      var res = await Promise.race([
+        reader.read(),
+        new Promise(function(_, reject) {
+          timer = setTimeout(function() { reject(new Error("Timeout STK500")); }, remaining);
+        })
+      ]);
+      if (res.done) break;
+      if (res.value) {
+        for (var i = 0; i < res.value.length && offset < count; i++) {
+          out[offset++] = res.value[i];
+        }
+      }
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  return out;
+}
+
+async function stk500Cmd(writer, reader, payload, expectedLen, timeoutMs) {
+  await writer.write(payload);
+  return await readExact(reader, expectedLen, timeoutMs || 1000);
+}
+
+async function flashHexStk500(port, baudRate, hexText, onProgress) {
+  await port.open({ baudRate: baudRate });
+  try {
+    // Pulso DTR/RTS para reiniciar el Arduino Nano y activar el bootloader
+    await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    await sleep(60);
+    await port.setSignals({ dataTerminalReady: true, requestToSend: true });
+    await sleep(60);
+    await port.setSignals({ dataTerminalReady: false, requestToSend: false });
+    await sleep(80);
+
+    var writer = port.writable.getWriter();
+    var reader = port.readable.getReader();
+
+    try {
+      var STK_OK = 0x10;
+      var CRC_EOP = 0x20;
+      var synced = false;
+
+      for (var attempt = 0; attempt < 6; attempt++) {
+        try {
+          var resp = await stk500Cmd(writer, reader, new Uint8Array([0x30, CRC_EOP]), 2, 250);
+          if (resp[0] === STK_OK) { synced = true; break; }
+        } catch (_e) {}
+        await sleep(40);
+      }
+      if (!synced) {
+        throw new Error("No se sincronizo con el bootloader. Prueba cambiar entre Old Bootloader (57600) y New Bootloader (115200).");
+      }
+
+      // Entrar a modo programacion (0x50)
+      var progResp = await stk500Cmd(writer, reader, new Uint8Array([0x50, CRC_EOP]), 2, 1000);
+      if (progResp[0] !== STK_OK) {
+        throw new Error("El bootloader rechazo entrar en modo programacion.");
+      }
+
+      var flash = parseIntelHex(hexText);
+      var pageSize = 128;
+
+      for (var addr = 0; addr < flash.length; addr += pageSize) {
+        var wordAddr = addr >> 1;
+        var loadAddrCmd = new Uint8Array([
+          0x55,
+          wordAddr & 0xff,
+          (wordAddr >> 8) & 0xff,
+          CRC_EOP
+        ]);
+        var addrResp = await stk500Cmd(writer, reader, loadAddrCmd, 2, 1000);
+        if (addrResp[0] !== STK_OK) {
+          throw new Error("Error al establecer direccion 0x" + addr.toString(16));
+        }
+
+        var chunkLen = Math.min(pageSize, flash.length - addr);
+        var pgCmd = new Uint8Array(4 + chunkLen + 1);
+        pgCmd[0] = 0x64;
+        pgCmd[1] = (chunkLen >> 8) & 0xff;
+        pgCmd[2] = chunkLen & 0xff;
+        pgCmd[3] = 0x46; // 'F' Flash memory
+        pgCmd.set(flash.subarray(addr, addr + chunkLen), 4);
+        pgCmd[4 + chunkLen] = CRC_EOP;
+
+        var pgResp = await stk500Cmd(writer, reader, pgCmd, 2, 1500);
+        if (pgResp[0] !== STK_OK) {
+          throw new Error("Error escribiendo pagina en 0x" + addr.toString(16));
+        }
+
+        if (onProgress) {
+          onProgress(Math.min(100, Math.round(((addr + chunkLen) / flash.length) * 100)));
+        }
+      }
+
+      // Salir de modo programacion (0x51)
+      await stk500Cmd(writer, reader, new Uint8Array([0x51, CRC_EOP]), 2, 1000);
+    } finally {
+      try { reader.releaseLock(); } catch (_e) {}
+      try { writer.releaseLock(); } catch (_e) {}
+    }
+  } finally {
+    try { await port.close(); } catch (_e) {}
+  }
+}
+
 async function subirAAduino() {
-  var code = generarCodigo();
-  if (!code) return;
-  if (!COMPILER_ENDPOINT) {
-    descargarCodigo();
-    showStatus("Modo GitHub Pages sin servidor: se descargo sketch_arduino.ino. Configura COMPILER_ENDPOINT o usa un servicio con arduino-cli para compilar directo.", "info");
+  if (!("serial" in navigator)) {
+    showStatus("Tu navegador no soporta Web Serial API. Usa Chrome o Edge en HTTPS.", "err");
     return;
   }
+  if (!COMPILER_URL || COMPILER_URL.indexOf("TU-SERVICIO-RENDER") !== -1) {
+    showStatus("Configura primero COMPILER_URL con la URL de tu servicio en Render.", "err");
+    return;
+  }
+
+  var code = generarCodigo();
+  if (!code) return;
+
+  var targetParts = document.getElementById("nanoTarget").value.split("|");
+  var fqbn = targetParts[0];
+  var baudRate = parseInt(targetParts[1], 10);
+
+  if (serialPort && serialKeepReading) {
+    await detenerMonitor();
+  }
+
   var btn = document.getElementById("btnSubir");
   var originalText = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span>Compilando...';
+
   try {
-    var response = await fetch(COMPILER_ENDPOINT, {
+    btn.innerHTML = '<span class="spinner"></span>Compilando...';
+    showStatus("Compilando codigo en Render (" + fqbn + ")...", "info");
+
+    var response = await fetch(COMPILER_URL + "/compile", {
       method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({fqbn: "arduino:avr:nano:cpu=atmega328", code: code})
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: code, fqbn: fqbn })
     });
-    var result = await response.json();
-    if (result.success) showStatus(result.message || "Compilacion lista.", "ok");
-    else showStatus(result.error || "Error al compilar.", "err");
+    var data = await response.json();
+    if (!response.ok || !data.success || !data.hex) {
+      throw new Error(data.error || "Error al compilar el sketch.");
+    }
+
+    btn.innerHTML = '<span class="spinner"></span>Puerto USB...';
+    showStatus("Selecciona el puerto USB de tu Arduino Nano en la ventana del navegador...", "info");
+    var port = await navigator.serial.requestPort();
+
+    btn.innerHTML = '<span class="spinner"></span>Subiendo 0%';
+    showStatus("Flasheando Arduino Nano a " + baudRate + " baud...", "info");
+
+    await flashHexStk500(port, baudRate, data.hex, function(pct) {
+      btn.innerHTML = '<span class="spinner"></span>Subiendo ' + pct + '%';
+    });
+
+    showStatus("¡Listo! Programa subido al Arduino Nano sin conector.", "ok");
   } catch (err) {
-    showStatus("Error al contactar compilador remoto: " + err.message, "err");
+    showStatus("Error al subir: " + err.message, "err");
   } finally {
     btn.disabled = false;
     btn.innerHTML = originalText;
