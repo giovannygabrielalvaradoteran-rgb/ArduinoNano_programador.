@@ -160,7 +160,7 @@ input[type="file"]{display:none;}
 <block type="arduino_rfid_uid"></block>
 <block type="arduino_rfid_stop"></block>
 </category>
-<category name="Bluetooth" colour="#3498DB">
+<category name="Bluetooth" colour="#2980B9">
 <block type="arduino_bt_begin"></block>
 <block type="arduino_bt_available"></block>
 <block type="arduino_bt_leer_texto"></block>
@@ -199,27 +199,43 @@ input[type="file"]{display:none;}
 <block type="controls_whileUntil"></block>
 <block type="controls_for"></block>
 </category>
-<category name="Logica" colour="#59C059">
+<category name="Logica" colour="#2ECC71">
 <block type="logic_compare"></block>
 <block type="logic_operation"></block>
 <block type="logic_negate"></block>
 <block type="logic_boolean"></block>
 </category>
-<category name="Matematicas" colour="#59C059">
+<category name="Matematicas" colour="#5C6BC0">
 <block type="math_number"><field name="NUM">0</field></block>
 <block type="math_arithmetic"></block>
 <block type="math_random_int"></block>
 </category>
-<category name="Variables" colour="#FF8C1A" custom="VARIABLE"></category>
+<category name="Variables" colour="#E65100" custom="VARIABLE"></category>
 </xml>
 <script>
 // Reemplaza por la URL de tu servicio en Render (sin barra "/" al final)
 const COMPILER_URL = "https://arduino-nano-compiler.onrender.com";
 
+// ========== PALETA UNIFICADA DE COLORES POR CATEGORIA ==========
+const COLORES = {
+  ARDUINO: "#00979D",
+  SALIDAS: "#E74C3C",
+  SENSORES: "#9B59B6",
+  SENSORES_AV: "#D35400",
+  BLUETOOTH: "#2980B9",
+  PANTALLA: "#16A085",
+  UTILIDADES: "#F39C12",
+  TEXTO: "#8E44AD",
+  CONTROL: "#FFAB19",
+  LOGICA: "#2ECC71",
+  MATEMATICAS: "#5C6BC0",
+  VARIABLES: "#E65100"
+};
+
 // ========== BLOQUES PERSONALIZADOS ==========
 Blockly.Blocks["arduino_setup_loop"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.ARDUINO);
     this.appendDummyInput().appendField("Arduino Nano");
     this.appendStatementInput("SETUP").setCheck(null).appendField("setup");
     this.appendStatementInput("LOOP").setCheck(null).appendField("loop");
@@ -230,7 +246,7 @@ Blockly.Blocks["arduino_setup_loop"] = {
 
 Blockly.Blocks["arduino_pin_mode"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.ARDUINO);
     this.appendDummyInput()
       .appendField("pinMode pin")
       .appendField(new Blockly.FieldNumber(13, 0, 19), "PIN")
@@ -242,7 +258,7 @@ Blockly.Blocks["arduino_pin_mode"] = {
 
 Blockly.Blocks["arduino_digital_write"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.ARDUINO);
     this.appendDummyInput()
       .appendField("digitalWrite pin")
       .appendField(new Blockly.FieldNumber(13, 0, 19), "PIN")
@@ -254,7 +270,7 @@ Blockly.Blocks["arduino_digital_write"] = {
 
 Blockly.Blocks["arduino_digital_read"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.ARDUINO);
     this.appendDummyInput()
       .appendField("digitalRead pin")
       .appendField(new Blockly.FieldNumber(2, 0, 19), "PIN");
@@ -264,7 +280,7 @@ Blockly.Blocks["arduino_digital_read"] = {
 
 Blockly.Blocks["arduino_analog_write"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.ARDUINO);
     this.appendDummyInput().appendField("analogWrite pin");
     this.appendDummyInput().appendField(new Blockly.FieldDropdown([["3","3"],["5","5"],["6","6"],["9","9"],["10","10"],["11","11"]]), "PIN");
     this.appendValueInput("VALUE").setCheck("Number");
@@ -276,7 +292,7 @@ Blockly.Blocks["arduino_analog_write"] = {
 
 Blockly.Blocks["arduino_analog_read"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.ARDUINO);
     this.appendDummyInput()
       .appendField("analogRead pin A")
       .appendField(new Blockly.FieldDropdown([["0","A0"],["1","A1"],["2","A2"],["3","A3"],["4","A4"],["5","A5"],["6","A6"],["7","A7"]]), "PIN");
@@ -286,7 +302,7 @@ Blockly.Blocks["arduino_analog_read"] = {
 
 Blockly.Blocks["arduino_delay"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.ARDUINO);
     this.appendValueInput("MS").setCheck("Number").appendField("delay");
     this.appendDummyInput().appendField("ms");
     this.setPreviousStatement(true, null);
@@ -297,7 +313,7 @@ Blockly.Blocks["arduino_delay"] = {
 
 Blockly.Blocks["arduino_tone"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SALIDAS);
     this.appendDummyInput().appendField("tone pin");
     this.appendDummyInput().appendField(new Blockly.FieldNumber(8, 0, 19), "PIN");
     this.appendValueInput("FREQ").setCheck("Number").appendField("frecuencia");
@@ -310,7 +326,7 @@ Blockly.Blocks["arduino_tone"] = {
 
 Blockly.Blocks["arduino_no_tone"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SALIDAS);
     this.appendDummyInput().appendField("noTone pin").appendField(new Blockly.FieldNumber(8, 0, 19), "PIN");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -319,7 +335,7 @@ Blockly.Blocks["arduino_no_tone"] = {
 
 Blockly.Blocks["arduino_map"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.UTILIDADES);
     this.appendValueInput("VAL").setCheck("Number").appendField("map valor");
     this.appendValueInput("FROM_LOW").setCheck("Number").appendField("desde min");
     this.appendValueInput("FROM_HIGH").setCheck("Number").appendField("max");
@@ -332,7 +348,7 @@ Blockly.Blocks["arduino_map"] = {
 
 Blockly.Blocks["arduino_millis"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.UTILIDADES);
     this.appendDummyInput().appendField("tiempo transcurrido (ms)");
     this.setOutput(true, "Number");
   }
@@ -340,7 +356,7 @@ Blockly.Blocks["arduino_millis"] = {
 
 Blockly.Blocks["arduino_servo_attach"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SALIDAS);
     this.appendDummyInput().appendField("Servo.attach pin")
       .appendField(new Blockly.FieldNumber(9, 0, 19), "PIN");
     this.setPreviousStatement(true, null);
@@ -350,7 +366,7 @@ Blockly.Blocks["arduino_servo_attach"] = {
 
 Blockly.Blocks["arduino_servo_write"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SALIDAS);
     this.appendValueInput("ANGLE").setCheck("Number").appendField("Servo.write angulo");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -360,7 +376,7 @@ Blockly.Blocks["arduino_servo_write"] = {
 
 Blockly.Blocks["arduino_servo360_write"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SALIDAS);
     this.appendDummyInput()
       .appendField("Servo 360 girar")
       .appendField(new Blockly.FieldDropdown([["adelante","ADELANTE"],["atras","ATRAS"],["detener","DETENER"]]), "DIR");
@@ -373,7 +389,7 @@ Blockly.Blocks["arduino_servo360_write"] = {
 
 Blockly.Blocks["arduino_ultrasonic_read"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SENSORES);
     this.appendDummyInput().appendField("ultrasonido trig");
     this.appendDummyInput().appendField(new Blockly.FieldNumber(2, 0, 19), "TRIG");
     this.appendDummyInput().appendField("echo");
@@ -385,7 +401,7 @@ Blockly.Blocks["arduino_ultrasonic_read"] = {
 
 Blockly.Blocks["arduino_serial_begin"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.ARDUINO);
     this.appendDummyInput()
       .appendField("Serial.begin")
       .appendField(new Blockly.FieldDropdown([["9600","9600"],["115200","115200"],["57600","57600"]]), "BAUD");
@@ -396,7 +412,7 @@ Blockly.Blocks["arduino_serial_begin"] = {
 
 Blockly.Blocks["arduino_serial_print"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.ARDUINO);
     this.appendValueInput("TEXT").setCheck(null).appendField("Serial.print");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -405,7 +421,7 @@ Blockly.Blocks["arduino_serial_print"] = {
 
 Blockly.Blocks["arduino_serial_println"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.ARDUINO);
     this.appendValueInput("TEXT").setCheck(null).appendField("Serial.println");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -414,7 +430,7 @@ Blockly.Blocks["arduino_serial_println"] = {
 
 Blockly.Blocks["arduino_dht_temp"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SENSORES);
     this.appendDummyInput()
       .appendField("DHT temperatura pin")
       .appendField(new Blockly.FieldNumber(4, 0, 19), "PIN")
@@ -427,7 +443,7 @@ Blockly.Blocks["arduino_dht_temp"] = {
 
 Blockly.Blocks["arduino_dht_hum"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SENSORES);
     this.appendDummyInput()
       .appendField("DHT humedad pin")
       .appendField(new Blockly.FieldNumber(4, 0, 19), "PIN")
@@ -440,7 +456,7 @@ Blockly.Blocks["arduino_dht_hum"] = {
 
 Blockly.Blocks["arduino_potentiometer"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SENSORES);
     this.appendDummyInput()
       .appendField("potenciometro pin A")
       .appendField(new Blockly.FieldDropdown([["0","A0"],["1","A1"],["2","A2"],["3","A3"],["4","A4"],["5","A5"],["6","A6"],["7","A7"]]), "PIN");
@@ -450,7 +466,7 @@ Blockly.Blocks["arduino_potentiometer"] = {
 
 Blockly.Blocks["arduino_ldr"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SENSORES);
     this.appendDummyInput()
       .appendField("sensor de luz (LDR) pin A")
       .appendField(new Blockly.FieldDropdown([["0","A0"],["1","A1"],["2","A2"],["3","A3"],["4","A4"],["5","A5"],["6","A6"],["7","A7"]]), "PIN");
@@ -460,7 +476,7 @@ Blockly.Blocks["arduino_ldr"] = {
 
 Blockly.Blocks["arduino_button"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SENSORES);
     this.appendDummyInput()
       .appendField("pulsador pin")
       .appendField(new Blockly.FieldNumber(2, 0, 19), "PIN");
@@ -470,7 +486,7 @@ Blockly.Blocks["arduino_button"] = {
 
 Blockly.Blocks["arduino_rgb"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SALIDAS);
     this.appendDummyInput().appendField("LED RGB");
     this.appendDummyInput().appendField("R pin").appendField(new Blockly.FieldDropdown([["3","3"],["5","5"],["6","6"],["9","9"],["10","10"],["11","11"]]), "R");
     this.appendDummyInput().appendField("G pin").appendField(new Blockly.FieldDropdown([["3","3"],["5","5"],["6","6"],["9","9"],["10","10"],["11","11"]]), "G");
@@ -485,7 +501,7 @@ Blockly.Blocks["arduino_rgb"] = {
 
 Blockly.Blocks["arduino_motor"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SALIDAS);
     this.appendDummyInput()
       .appendField("motor DC IN1")
       .appendField(new Blockly.FieldNumber(5, 0, 19), "IN1")
@@ -503,7 +519,7 @@ Blockly.Blocks["arduino_motor"] = {
 
 Blockly.Blocks["arduino_joystick_x"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SENSORES);
     this.appendDummyInput()
       .appendField("joystick eje X pin A")
       .appendField(new Blockly.FieldDropdown([["0","A0"],["1","A1"],["2","A2"],["3","A3"],["4","A4"],["5","A5"]]), "PIN");
@@ -513,7 +529,7 @@ Blockly.Blocks["arduino_joystick_x"] = {
 
 Blockly.Blocks["arduino_joystick_y"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SENSORES);
     this.appendDummyInput()
       .appendField("joystick eje Y pin A")
       .appendField(new Blockly.FieldDropdown([["0","A0"],["1","A1"],["2","A2"],["3","A3"],["4","A4"],["5","A5"]]), "PIN");
@@ -523,7 +539,7 @@ Blockly.Blocks["arduino_joystick_y"] = {
 
 Blockly.Blocks["arduino_joystick_button"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SENSORES);
     this.appendDummyInput()
       .appendField("joystick boton pin")
       .appendField(new Blockly.FieldNumber(7, 0, 19), "PIN");
@@ -533,7 +549,7 @@ Blockly.Blocks["arduino_joystick_button"] = {
 
 Blockly.Blocks["arduino_bt_begin"] = {
   init: function() {
-    this.setColour(200);
+    this.setColour(COLORES.BLUETOOTH);
     this.appendDummyInput()
       .appendField("Bluetooth HC-05/06 RX")
       .appendField(new Blockly.FieldNumber(10, 0, 19), "RX")
@@ -550,7 +566,7 @@ Blockly.Blocks["arduino_bt_begin"] = {
 
 Blockly.Blocks["arduino_bt_available"] = {
   init: function() {
-    this.setColour(200);
+    this.setColour(COLORES.BLUETOOTH);
     this.appendDummyInput().appendField("hay datos Bluetooth disponibles");
     this.setOutput(true, "Boolean");
   }
@@ -558,7 +574,7 @@ Blockly.Blocks["arduino_bt_available"] = {
 
 Blockly.Blocks["arduino_bt_read"] = {
   init: function() {
-    this.setColour(200);
+    this.setColour(COLORES.BLUETOOTH);
     this.appendDummyInput().appendField("leer byte Bluetooth");
     this.setOutput(true, "Number");
   }
@@ -566,7 +582,7 @@ Blockly.Blocks["arduino_bt_read"] = {
 
 Blockly.Blocks["arduino_bt_read_string"] = {
   init: function() {
-    this.setColour(200);
+    this.setColour(COLORES.BLUETOOTH);
     this.appendDummyInput().appendField("leer texto Bluetooth");
     this.setOutput(true, null);
   }
@@ -574,7 +590,7 @@ Blockly.Blocks["arduino_bt_read_string"] = {
 
 Blockly.Blocks["arduino_bt_print"] = {
   init: function() {
-    this.setColour(200);
+    this.setColour(COLORES.BLUETOOTH);
     this.appendValueInput("TEXT").setCheck(null).appendField("Bluetooth enviar");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -583,7 +599,7 @@ Blockly.Blocks["arduino_bt_print"] = {
 
 Blockly.Blocks["arduino_bt_println"] = {
   init: function() {
-    this.setColour(200);
+    this.setColour(COLORES.BLUETOOTH);
     this.appendValueInput("TEXT").setCheck(null).appendField("Bluetooth enviar linea");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -592,7 +608,7 @@ Blockly.Blocks["arduino_bt_println"] = {
 
 Blockly.Blocks["arduino_bt_leer_texto"] = {
   init: function() {
-    this.setColour(200);
+    this.setColour(COLORES.BLUETOOTH);
     this.appendDummyInput().appendField("guardar texto Bluetooth");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -601,7 +617,7 @@ Blockly.Blocks["arduino_bt_leer_texto"] = {
 
 Blockly.Blocks["arduino_bt_texto"] = {
   init: function() {
-    this.setColour(200);
+    this.setColour(COLORES.BLUETOOTH);
     this.appendDummyInput().appendField("texto Bluetooth");
     this.setOutput(true, null);
   }
@@ -609,7 +625,7 @@ Blockly.Blocks["arduino_bt_texto"] = {
 
 Blockly.Blocks["arduino_lcd_begin"] = {
   init: function() {
-    this.setColour(160);
+    this.setColour(COLORES.PANTALLA);
     this.appendDummyInput()
       .appendField("Pantalla LCD direccion I2C")
       .appendField(new Blockly.FieldDropdown([["0x27","0x27"],["0x3F","0x3F"]]), "DIR");
@@ -620,7 +636,7 @@ Blockly.Blocks["arduino_lcd_begin"] = {
 
 Blockly.Blocks["arduino_lcd_clear"] = {
   init: function() {
-    this.setColour(160);
+    this.setColour(COLORES.PANTALLA);
     this.appendDummyInput().appendField("limpiar pantalla LCD");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -629,7 +645,7 @@ Blockly.Blocks["arduino_lcd_clear"] = {
 
 Blockly.Blocks["arduino_lcd_print"] = {
   init: function() {
-    this.setColour(160);
+    this.setColour(COLORES.PANTALLA);
     this.appendDummyInput()
       .appendField("LCD escribir en columna")
       .appendField(new Blockly.FieldNumber(0, 0, 15), "COL")
@@ -644,7 +660,7 @@ Blockly.Blocks["arduino_lcd_print"] = {
 
 Blockly.Blocks["arduino_neopixel_begin"] = {
   init: function() {
-    this.setColour(290);
+    this.setColour(COLORES.PANTALLA);
     this.appendDummyInput()
       .appendField("Tira de LEDs pin")
       .appendField(new Blockly.FieldNumber(6, 0, 19), "PIN")
@@ -658,7 +674,7 @@ Blockly.Blocks["arduino_neopixel_begin"] = {
 
 Blockly.Blocks["arduino_neopixel_color"] = {
   init: function() {
-    this.setColour(290);
+    this.setColour(COLORES.PANTALLA);
     this.appendDummyInput().appendField("LED numero").appendField(new Blockly.FieldNumber(0, 0, 299), "INDEX");
     this.appendValueInput("RVAL").setCheck("Number").appendField("rojo");
     this.appendValueInput("GVAL").setCheck("Number").appendField("verde");
@@ -670,7 +686,7 @@ Blockly.Blocks["arduino_neopixel_color"] = {
 
 Blockly.Blocks["arduino_neopixel_fill"] = {
   init: function() {
-    this.setColour(290);
+    this.setColour(COLORES.PANTALLA);
     this.appendDummyInput().appendField("pintar toda la tira");
     this.appendValueInput("RVAL").setCheck("Number").appendField("rojo");
     this.appendValueInput("GVAL").setCheck("Number").appendField("verde");
@@ -682,7 +698,7 @@ Blockly.Blocks["arduino_neopixel_fill"] = {
 
 Blockly.Blocks["arduino_neopixel_apagar"] = {
   init: function() {
-    this.setColour(290);
+    this.setColour(COLORES.PANTALLA);
     this.appendDummyInput().appendField("apagar toda la tira de LEDs");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -691,7 +707,7 @@ Blockly.Blocks["arduino_neopixel_apagar"] = {
 
 Blockly.Blocks["arduino_melodia"] = {
   init: function() {
-    this.setColour(0);
+    this.setColour(COLORES.SALIDAS);
     this.appendDummyInput()
       .appendField("tocar melodia")
       .appendField(new Blockly.FieldDropdown([["Cumpleanos","CUMPLE"],["Victoria","VICTORIA"],["Sirena","SIRENA"]]), "TUNE")
@@ -705,7 +721,7 @@ Blockly.Blocks["arduino_melodia"] = {
 
 Blockly.Blocks["arduino_oled_begin"] = {
   init: function() {
-    this.setColour(160);
+    this.setColour(COLORES.PANTALLA);
     this.appendDummyInput()
       .appendField("Pantalla OLED direccion I2C")
       .appendField(new Blockly.FieldDropdown([["0x3C","0x3C"],["0x3D","0x3D"]]), "DIR");
@@ -716,7 +732,7 @@ Blockly.Blocks["arduino_oled_begin"] = {
 
 Blockly.Blocks["arduino_oled_clear"] = {
   init: function() {
-    this.setColour(160);
+    this.setColour(COLORES.PANTALLA);
     this.appendDummyInput().appendField("limpiar pantalla OLED");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -725,7 +741,7 @@ Blockly.Blocks["arduino_oled_clear"] = {
 
 Blockly.Blocks["arduino_oled_print"] = {
   init: function() {
-    this.setColour(160);
+    this.setColour(COLORES.PANTALLA);
     this.appendDummyInput()
       .appendField("OLED escribir en linea")
       .appendField(new Blockly.FieldDropdown([["1","0"],["2","1"],["3","2"],["4","3"],["5","4"],["6","5"],["7","6"],["8","7"]]), "LINE");
@@ -738,7 +754,7 @@ Blockly.Blocks["arduino_oled_print"] = {
 
 Blockly.Blocks["arduino_bmp_begin"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput()
       .appendField("Sensor BMP280 direccion I2C")
       .appendField(new Blockly.FieldDropdown([["0x76","0x76"],["0x77","0x77"]]), "DIR");
@@ -749,7 +765,7 @@ Blockly.Blocks["arduino_bmp_begin"] = {
 
 Blockly.Blocks["arduino_bmp_temp"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("BMP280 temperatura");
     this.setOutput(true, "Number");
   }
@@ -757,7 +773,7 @@ Blockly.Blocks["arduino_bmp_temp"] = {
 
 Blockly.Blocks["arduino_bmp_pressure"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("BMP280 presion (hPa)");
     this.setOutput(true, "Number");
   }
@@ -765,7 +781,7 @@ Blockly.Blocks["arduino_bmp_pressure"] = {
 
 Blockly.Blocks["arduino_bmp_altitude"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("BMP280 altitud (m)");
     this.setOutput(true, "Number");
   }
@@ -773,7 +789,7 @@ Blockly.Blocks["arduino_bmp_altitude"] = {
 
 Blockly.Blocks["arduino_mq_read"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput()
       .appendField("sensor de gas MQ pin")
       .appendField(new Blockly.FieldNumber(0, 0, 7), "PIN");
@@ -783,7 +799,7 @@ Blockly.Blocks["arduino_mq_read"] = {
 
 Blockly.Blocks["arduino_sound_read"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput()
       .appendField("sensor de sonido pin")
       .appendField(new Blockly.FieldNumber(1, 0, 7), "PIN");
@@ -793,7 +809,7 @@ Blockly.Blocks["arduino_sound_read"] = {
 
 Blockly.Blocks["arduino_pir_read"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput()
       .appendField("sensor PIR movimiento pin")
       .appendField(new Blockly.FieldNumber(2, 0, 19), "PIN");
@@ -803,7 +819,7 @@ Blockly.Blocks["arduino_pir_read"] = {
 
 Blockly.Blocks["arduino_ld2410_read"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput()
       .appendField("sensor presencia 24GHz LD2410 pin")
       .appendField(new Blockly.FieldNumber(2, 0, 19), "PIN");
@@ -813,7 +829,7 @@ Blockly.Blocks["arduino_ld2410_read"] = {
 
 Blockly.Blocks["arduino_vl53_begin"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("Sensor de distancia laser VL53L0X iniciar");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -822,7 +838,7 @@ Blockly.Blocks["arduino_vl53_begin"] = {
 
 Blockly.Blocks["arduino_vl53_distance"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("VL53L0X distancia (mm)");
     this.setOutput(true, "Number");
   }
@@ -830,7 +846,7 @@ Blockly.Blocks["arduino_vl53_distance"] = {
 
 Blockly.Blocks["arduino_color_begin"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("Sensor de color TCS3200 S0").appendField(new Blockly.FieldNumber(4, 0, 19), "S0")
       .appendField("S1").appendField(new Blockly.FieldNumber(5, 0, 19), "S1");
     this.appendDummyInput().appendField("S2").appendField(new Blockly.FieldNumber(6, 0, 19), "S2")
@@ -844,7 +860,7 @@ Blockly.Blocks["arduino_color_begin"] = {
 
 Blockly.Blocks["arduino_color_red"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("color rojo (intensidad)");
     this.setOutput(true, "Number");
   }
@@ -852,7 +868,7 @@ Blockly.Blocks["arduino_color_red"] = {
 
 Blockly.Blocks["arduino_color_green"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("color verde (intensidad)");
     this.setOutput(true, "Number");
   }
@@ -860,7 +876,7 @@ Blockly.Blocks["arduino_color_green"] = {
 
 Blockly.Blocks["arduino_color_blue"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("color azul (intensidad)");
     this.setOutput(true, "Number");
   }
@@ -868,7 +884,7 @@ Blockly.Blocks["arduino_color_blue"] = {
 
 Blockly.Blocks["arduino_rfid_begin"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput()
       .appendField("RFID RC522 pin SS")
       .appendField(new Blockly.FieldNumber(7, 0, 19), "SS")
@@ -882,7 +898,7 @@ Blockly.Blocks["arduino_rfid_begin"] = {
 
 Blockly.Blocks["arduino_rfid_present"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("hay tarjeta RFID presente");
     this.setOutput(true, "Boolean");
   }
@@ -890,7 +906,7 @@ Blockly.Blocks["arduino_rfid_present"] = {
 
 Blockly.Blocks["arduino_rfid_uid"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("UID de la tarjeta RFID");
     this.setOutput(true, null);
   }
@@ -898,7 +914,7 @@ Blockly.Blocks["arduino_rfid_uid"] = {
 
 Blockly.Blocks["arduino_rfid_stop"] = {
   init: function() {
-    this.setColour(300);
+    this.setColour(COLORES.SENSORES_AV);
     this.appendDummyInput().appendField("detener lectura RFID");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
@@ -1562,6 +1578,7 @@ async function flashHexStk500(port, baudRate, hexText, onProgress) {
     try { await port.close(); } catch (_e) {}
   }
 }
+
 async function subirAAduino() {
   if (!("serial" in navigator)) {
     showStatus("Tu navegador no soporta Web Serial API. Usa Chrome o Edge en HTTPS.", "err");
@@ -1721,12 +1738,33 @@ function agregarLineaSerial(texto) {
   output.scrollTop = output.scrollHeight;
 }
 
-// ========== WORKSPACE ==========
+// ========== TEMA Y WORKSPACE ==========
+var arduinoTheme = Blockly.Theme.defineTheme("arduinoTheme", {
+  base: Blockly.Themes.Classic,
+  blockStyles: {
+    logic_blocks: { colourPrimary: COLORES.LOGICA },
+    loop_blocks: { colourPrimary: COLORES.CONTROL },
+    math_blocks: { colourPrimary: COLORES.MATEMATICAS },
+    text_blocks: { colourPrimary: COLORES.TEXTO },
+    variable_blocks: { colourPrimary: COLORES.VARIABLES }
+  }
+});
+
 var workspace = Blockly.inject("blocklyDiv", {
   toolbox: document.getElementById("toolbox"),
+  theme: arduinoTheme,
   trashcan: true,
   zoom: { controls: true, wheel: true, startScale: 1.0, maxScale: 3, minScale: 0.3, scaleSpeed: 1.2 },
   grid: { spacing: 20, length: 3, colour: "#ccc", snap: true }
+});
+
+// Hacer que controls_if y controls_ifelse usen el color de Control (#FFAB19) en lugar de logic_blocks
+["controls_if", "controls_ifelse"].forEach(function(type) {
+  var origInit = Blockly.Blocks[type].init;
+  Blockly.Blocks[type].init = function() {
+    origInit.call(this);
+    this.setColour(COLORES.CONTROL);
+  };
 });
 
 var liveCodeTimer = null;
