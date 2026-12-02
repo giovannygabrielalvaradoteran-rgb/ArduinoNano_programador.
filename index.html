@@ -15,8 +15,8 @@ h2{color:#333;margin-bottom:8px;font-size:22px;}
 .right-panel {width:380px;display:flex;flex-direction:column;gap:10px;}
 #blocklyDiv {height:460px;width:100%;border:2px solid #00979D;border-radius:8px;background:#fff;}
 .top-bar {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;}
-.top-bar button,.controls button,.serial-controls button {padding:8px 14px;font-size:13px;cursor:pointer;border:none;border-radius:5px;font-weight:bold;transition:all 0.2s;}
-.top-bar button:hover,.controls button:hover,.serial-controls button:hover {transform:translateY(-1px);box-shadow:0 2px 6px rgba(0,0,0,0.15);}
+.top-bar button,.controls button,.serial-controls button,.serial-send-row button {padding:8px 14px;font-size:13px;cursor:pointer;border:none;border-radius:5px;font-weight:bold;transition:all 0.2s;}
+.top-bar button:hover,.controls button:hover,.serial-controls button:hover,.serial-send-row button:hover {transform:translateY(-1px);box-shadow:0 2px 6px rgba(0,0,0,0.15);}
 .controls {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;}
 .controls select {padding:8px 10px;font-size:13px;border-radius:5px;border:1px solid #bbb;background:#fff;color:#333;font-weight:600;}
 .btn-generar {background:#00979D;color:white;}
@@ -29,6 +29,7 @@ h2{color:#333;margin-bottom:8px;font-size:22px;}
 .btn-serial-start {background:#28a745;color:white;}
 .btn-serial-stop {background:#dc3545;color:white;}
 .btn-serial-clear {background:#6c757d;color:white;}
+.btn-serial-send {background:#00979D;color:white;padding:7px 12px !important;}
 #codeArea {width:100%;height:150px;font-family:"Fira Code","Courier New",monospace;font-size:12px;margin-top:10px;padding:10px;border:2px solid #ddd;border-radius:8px;background:#1e1e1e;color:#d4d4d4;resize:vertical;}
 #statusArea {margin-top:8px;padding:8px 12px;border-radius:5px;font-size:13px;display:none;align-items:center;gap:6px;}
 .status-ok {background:#d4edda;color:#155724;border:1px solid #c3e6cb;display:flex !important;}
@@ -41,10 +42,13 @@ input[type="file"]{display:none;}
 .serial-panel {background:#1e1e1e;border:2px solid #333;border-radius:8px;display:flex;flex-direction:column;height:460px;}
 .serial-header {background:#2d2d2d;padding:10px 14px;border-radius:6px 6px 0 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #444;}
 .serial-header h3{color:#fff;margin:0;font-size:15px;flex:1;}
-.serial-header select {padding:5px 8px;border-radius:4px;border:1px solid #555;background:#333;color:#fff;font-size:13px;}
+.serial-header select,.serial-send-row select {padding:5px 8px;border-radius:4px;border:1px solid #555;background:#333;color:#fff;font-size:12px;}
 .serial-header .serial-status {width:10px;height:10px;border-radius:50%;background:#dc3545;}
 .serial-header .serial-status.active {background:#28a745;box-shadow:0 0 6px #28a745;}
 #serialOutput {flex:1;padding:10px;font-family:"Fira Code","Courier New",monospace;font-size:13px;color:#d4d4d4;overflow-y:auto;white-space:pre-wrap;word-break:break-word;}
+.serial-send-row {padding:8px 14px;background:#252526;border-top:1px solid #444;display:flex;gap:6px;align-items:center;}
+.serial-send-row input {flex:1;min-width:0;padding:7px 9px;border-radius:4px;border:1px solid #555;background:#1e1e1e;color:#fff;font-family:"Fira Code","Courier New",monospace;font-size:13px;}
+.serial-send-row input:focus {outline:none;border-color:#00979D;}
 .serial-controls {padding:10px 14px;background:#2d2d2d;border-radius:0 0 6px 6px;border-top:1px solid #444;display:flex;gap:8px;}
 @media (max-width: 900px) {
   .main-container {flex-direction:column;}
@@ -64,6 +68,7 @@ input[type="file"]{display:none;}
 <button class="btn-ejemplo" onclick="cargarEjemplo('semaforo')">Semaforo</button>
 <button class="btn-ejemplo" onclick="cargarEjemplo('servo')">Servo</button>
 <button class="btn-ejemplo" onclick="cargarEjemplo('ultrasonido')">Ultrasonido</button>
+<button class="btn-ejemplo" onclick="cargarEjemplo('serial_led')">Control Serial</button>
 <button class="btn-ejemplo" onclick="cargarEjemplo('meteo')">Estacion Meteorologica</button>
 <button class="btn-ejemplo" onclick="cargarEjemplo('semaforo_ldr')">Semaforo Inteligente</button>
 <button class="btn-ejemplo" onclick="cargarEjemplo('bluetooth_led')">LED por Bluetooth</button>
@@ -98,6 +103,15 @@ input[type="file"]{display:none;}
 </select>
 </div>
 <div id="serialOutput"></div>
+<div class="serial-send-row">
+<input type="text" id="serialInput" placeholder="Enviar texto (ej. 1 o 0)..." onkeydown="if(event.key==='Enter') enviarSerial()">
+<select id="serialLineEnding" title="Fin de linea">
+<option value="\n">NL (\n)</option>
+<option value="\r\n">CR+NL</option>
+<option value="">Sin fin</option>
+</select>
+<button class="btn-serial-send" onclick="enviarSerial()">Enviar</button>
+</div>
 <div class="serial-controls">
 <button class="btn-serial-start" id="btnSerialStart" onclick="iniciarMonitor()">Iniciar</button>
 <button class="btn-serial-stop" id="btnSerialStop" onclick="detenerMonitor()">Detener</button>
@@ -118,6 +132,10 @@ input[type="file"]{display:none;}
 <block type="arduino_serial_begin"></block>
 <block type="arduino_serial_print"></block>
 <block type="arduino_serial_println"></block>
+<block type="arduino_serial_available"></block>
+<block type="arduino_serial_leer_texto"></block>
+<block type="arduino_serial_texto"></block>
+<block type="arduino_serial_read_string"></block>
 </category>
 <category name="Salidas" colour="#E74C3C">
 <block type="arduino_tone"></block>
@@ -425,6 +443,39 @@ Blockly.Blocks["arduino_serial_println"] = {
     this.appendValueInput("TEXT").setCheck(null).appendField("Serial.println");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
+  }
+};
+
+Blockly.Blocks["arduino_serial_available"] = {
+  init: function() {
+    this.setColour(COLORES.ARDUINO);
+    this.appendDummyInput().appendField("hay datos Serial disponibles");
+    this.setOutput(true, "Boolean");
+  }
+};
+
+Blockly.Blocks["arduino_serial_leer_texto"] = {
+  init: function() {
+    this.setColour(COLORES.ARDUINO);
+    this.appendDummyInput().appendField("guardar texto Serial");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+  }
+};
+
+Blockly.Blocks["arduino_serial_texto"] = {
+  init: function() {
+    this.setColour(COLORES.ARDUINO);
+    this.appendDummyInput().appendField("texto Serial");
+    this.setOutput(true, null);
+  }
+};
+
+Blockly.Blocks["arduino_serial_read_string"] = {
+  init: function() {
+    this.setColour(COLORES.ARDUINO);
+    this.appendDummyInput().appendField("leer texto Serial");
+    this.setOutput(true, null);
   }
 };
 
@@ -1035,6 +1086,24 @@ Arduino.forBlock["arduino_serial_println"] = function(block, generator) {
   return "Serial.println(" + (generator.valueToCode(block, "TEXT", Arduino.ORDER_ATOMIC) || "\"\"") + ");\n";
 };
 
+Arduino.forBlock["arduino_serial_available"] = function() { return ["(Serial.available()>0)", Arduino.ORDER_ATOMIC]; };
+
+Arduino.forBlock["arduino_serial_read_string"] = function(block, generator) {
+  generator.definitions_["func_serial_readstring"] = "String readSerial(){\n  String data=\"\";\n  while(Serial.available()){\n    char c=Serial.read();\n    if(c=='\\n') break;\n    data+=c;\n    delay(2);\n  }\n  data.trim();\n  return data;\n}";
+  return ["readSerial()", Arduino.ORDER_ATOMIC];
+};
+
+Arduino.forBlock["arduino_serial_leer_texto"] = function(block, generator) {
+  generator.definitions_["func_serial_readstring"] = "String readSerial(){\n  String data=\"\";\n  while(Serial.available()){\n    char c=Serial.read();\n    if(c=='\\n') break;\n    data+=c;\n    delay(2);\n  }\n  data.trim();\n  return data;\n}";
+  generator.definitions_["var_serialtexto"] = "String serialTexto = \"\";";
+  return "serialTexto = readSerial();\n";
+};
+
+Arduino.forBlock["arduino_serial_texto"] = function(block, generator) {
+  generator.definitions_["var_serialtexto"] = "String serialTexto = \"\";";
+  return ["serialTexto", Arduino.ORDER_ATOMIC];
+};
+
 Arduino.forBlock["arduino_dht_temp"] = function(block, generator) {
   var pin = block.getFieldValue("PIN"), type = block.getFieldValue("TYPE");
   generator.definitions_["include_dht"] = "#include <DHT.h>";
@@ -1351,6 +1420,7 @@ var EJEMPLOS = {
   semaforo: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_pin_mode\" id=\"p1\"><field name=\"PIN\">10</field><field name=\"MODE\">OUTPUT</field><next><block type=\"arduino_pin_mode\" id=\"p2\"><field name=\"PIN\">11</field><field name=\"MODE\">OUTPUT</field><next><block type=\"arduino_pin_mode\" id=\"p3\"><field name=\"PIN\">12</field><field name=\"MODE\">OUTPUT</field></block></next></block></next></block></statement><statement name=\"LOOP\"><block type=\"arduino_digital_write\" id=\"r1\"><field name=\"PIN\">12</field><field name=\"STATE\">HIGH</field><next><block type=\"arduino_delay\" id=\"dr1\"><value name=\"MS\"><block type=\"math_number\" id=\"nr1\"><field name=\"NUM\">3000</field></block></value><next><block type=\"arduino_digital_write\" id=\"r2\"><field name=\"PIN\">12</field><field name=\"STATE\">LOW</field><next><block type=\"arduino_digital_write\" id=\"a1\"><field name=\"PIN\">11</field><field name=\"STATE\">HIGH</field><next><block type=\"arduino_delay\" id=\"da1\"><value name=\"MS\"><block type=\"math_number\" id=\"na1\"><field name=\"NUM\">1000</field></block></value><next><block type=\"arduino_digital_write\" id=\"a2\"><field name=\"PIN\">11</field><field name=\"STATE\">LOW</field><next><block type=\"arduino_digital_write\" id=\"v1\"><field name=\"PIN\">10</field><field name=\"STATE\">HIGH</field><next><block type=\"arduino_delay\" id=\"dv1\"><value name=\"MS\"><block type=\"math_number\" id=\"nv1\"><field name=\"NUM\">3000</field></block></value><next><block type=\"arduino_digital_write\" id=\"v2\"><field name=\"PIN\">10</field><field name=\"STATE\">LOW</field></block></next></block></next></block></next></block></next></block></next></block></next></block></next></block></next></block></statement></block></xml>",
   servo: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_servo_attach\" id=\"sa1\"><field name=\"PIN\">9</field></block></statement><statement name=\"LOOP\"><block type=\"arduino_servo_write\" id=\"sw1\"><value name=\"ANGLE\"><block type=\"math_number\" id=\"n1\"><field name=\"NUM\">0</field></block></value><next><block type=\"arduino_delay\" id=\"d1\"><value name=\"MS\"><block type=\"math_number\" id=\"n2\"><field name=\"NUM\">1000</field></block></value><next><block type=\"arduino_servo_write\" id=\"sw2\"><value name=\"ANGLE\"><block type=\"math_number\" id=\"n3\"><field name=\"NUM\">90</field></block></value><next><block type=\"arduino_delay\" id=\"d2\"><value name=\"MS\"><block type=\"math_number\" id=\"n4\"><field name=\"NUM\">1000</field></block></value><next><block type=\"arduino_servo_write\" id=\"sw3\"><value name=\"ANGLE\"><block type=\"math_number\" id=\"n5\"><field name=\"NUM\">180</field></block></value><next><block type=\"arduino_delay\" id=\"d3\"><value name=\"MS\"><block type=\"math_number\" id=\"n6\"><field name=\"NUM\">1000</field></block></value></block></next></block></next></block></next></block></next></block></next></block></statement></block></xml>",
   ultrasonido: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_pin_mode\" id=\"pm_trig\"><field name=\"PIN\">2</field><field name=\"MODE\">OUTPUT</field><next><block type=\"arduino_pin_mode\" id=\"pm_echo\"><field name=\"PIN\">3</field><field name=\"MODE\">INPUT</field><next><block type=\"arduino_servo_attach\" id=\"sa1\"><field name=\"PIN\">9</field><next><block type=\"arduino_serial_begin\" id=\"sb1\"><field name=\"BAUD\">9600</field></block></next></block></next></block></next></block></statement><statement name=\"LOOP\"><block type=\"variables_set\" id=\"vs1\"><field name=\"VAR\">distancia</field><value name=\"VALUE\"><block type=\"arduino_ultrasonic_read\" id=\"ur1\"><field name=\"TRIG\">2</field><field name=\"ECHO\">3</field></block></value><next><block type=\"arduino_serial_println\" id=\"sp1\"><value name=\"TEXT\"><block type=\"variables_get\" id=\"vg1\"><field name=\"VAR\">distancia</field></block></value><next><block type=\"controls_ifelse\" id=\"ci1\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"lc1\"><field name=\"OP\">LT</field><value name=\"A\"><block type=\"variables_get\" id=\"vg2\"><field name=\"VAR\">distancia</field></block></value><value name=\"B\"><block type=\"math_number\" id=\"mn1\"><field name=\"NUM\">20</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_servo_write\" id=\"sw1\"><value name=\"ANGLE\"><block type=\"math_number\" id=\"mn2\"><field name=\"NUM\">90</field></block></value></block></statement><statement name=\"ELSE\"><block type=\"arduino_servo_write\" id=\"sw2\"><value name=\"ANGLE\"><block type=\"math_number\" id=\"mn3\"><field name=\"NUM\">0</field></block></value></block></statement><next><block type=\"arduino_delay\" id=\"dl1\"><value name=\"MS\"><block type=\"math_number\" id=\"mn4\"><field name=\"NUM\">500</field></block></value></block></next></block></next></block></next></block></statement></block></xml>",
+  serial_led: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_pin_mode\" id=\"pm_sled\"><field name=\"PIN\">13</field><field name=\"MODE\">OUTPUT</field><next><block type=\"arduino_serial_begin\" id=\"sb_sled\"><field name=\"BAUD\">9600</field><next><block type=\"arduino_serial_println\" id=\"sp_intro\"><value name=\"TEXT\"><block type=\"text\" id=\"t_intro\"><field name=\"TEXT\">Envia '1' para encender o '0' para apagar el LED.</field></block></value></block></next></block></next></block></statement><statement name=\"LOOP\"><block type=\"controls_if\" id=\"ci_souter\"><value name=\"IF0\"><block type=\"arduino_serial_available\" id=\"sav1\"></block></value><statement name=\"DO0\"><block type=\"arduino_serial_leer_texto\" id=\"slt1\"><next><block type=\"controls_ifelse\" id=\"ci_scmd\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"lc_s1\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_serial_texto\" id=\"stx1\"></block></value><value name=\"B\"><block type=\"text\" id=\"tx_1\"><field name=\"TEXT\">1</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dw_s1\"><field name=\"PIN\">13</field><field name=\"STATE\">HIGH</field><next><block type=\"arduino_serial_println\" id=\"sp_on\"><value name=\"TEXT\"><block type=\"text\" id=\"tx_on\"><field name=\"TEXT\">LED encendido</field></block></value></block></next></block></statement><statement name=\"ELSE\"><block type=\"controls_if\" id=\"ci_s0\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"lc_s0\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_serial_texto\" id=\"stx0\"></block></value><value name=\"B\"><block type=\"text\" id=\"tx_0\"><field name=\"TEXT\">0</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dw_s0\"><field name=\"PIN\">13</field><field name=\"STATE\">LOW</field><next><block type=\"arduino_serial_println\" id=\"sp_off\"><value name=\"TEXT\"><block type=\"text\" id=\"tx_off\"><field name=\"TEXT\">LED apagado</field></block></value></block></next></block></statement></block></statement></block></next></block></statement></block></statement></block></xml>",
   meteo: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_serial_begin\" id=\"sb1\"><field name=\"BAUD\">9600</field></block></statement><statement name=\"LOOP\"><block type=\"arduino_serial_print\" id=\"sp1\"><value name=\"TEXT\"><block type=\"text\" id=\"t1\"><field name=\"TEXT\">Temp: </field></block></value><next><block type=\"arduino_serial_print\" id=\"sp2\"><value name=\"TEXT\"><block type=\"arduino_dht_temp\" id=\"dt1\"><field name=\"PIN\">4</field></block></value><next><block type=\"arduino_serial_println\" id=\"sp3\"><value name=\"TEXT\"><block type=\"text\" id=\"t2\"><field name=\"TEXT\"> C</field></block></value><next><block type=\"arduino_serial_print\" id=\"sp4\"><value name=\"TEXT\"><block type=\"text\" id=\"t3\"><field name=\"TEXT\">Humedad: </field></block></value><next><block type=\"arduino_serial_print\" id=\"sp5\"><value name=\"TEXT\"><block type=\"arduino_dht_hum\" id=\"dh1\"><field name=\"PIN\">4</field></block></value><next><block type=\"arduino_serial_println\" id=\"sp6\"><value name=\"TEXT\"><block type=\"text\" id=\"t4\"><field name=\"TEXT\"> %</field></block></value><next><block type=\"arduino_delay\" id=\"dl1\"><value name=\"MS\"><block type=\"math_number\" id=\"mn1\"><field name=\"NUM\">2000</field></block></value></block></next></block></next></block></next></block></next></block></next></block></next></block></statement></block></xml>",
   semaforo_ldr: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_pin_mode\" id=\"p1\"><field name=\"PIN\">10</field><field name=\"MODE\">OUTPUT</field><next><block type=\"arduino_pin_mode\" id=\"p2\"><field name=\"PIN\">11</field><field name=\"MODE\">OUTPUT</field><next><block type=\"arduino_pin_mode\" id=\"p3\"><field name=\"PIN\">12</field><field name=\"MODE\">OUTPUT</field></block></next></block></next></block></statement><statement name=\"LOOP\"><block type=\"variables_set\" id=\"vs1\"><field name=\"VAR\">luz</field><value name=\"VALUE\"><block type=\"arduino_ldr\" id=\"ldr1\"><field name=\"PIN\">A0</field></block></value><next><block type=\"controls_if\" id=\"ci1\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"lc1\"><field name=\"OP\">LT</field><value name=\"A\"><block type=\"variables_get\" id=\"vg1\"><field name=\"VAR\">luz</field></block></value><value name=\"B\"><block type=\"math_number\" id=\"mn1\"><field name=\"NUM\">300</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dw1\"><field name=\"PIN\">12</field><field name=\"STATE\">HIGH</field><next><block type=\"arduino_digital_write\" id=\"dw2\"><field name=\"PIN\">11</field><field name=\"STATE\">LOW</field><next><block type=\"arduino_digital_write\" id=\"dw3\"><field name=\"PIN\">10</field><field name=\"STATE\">LOW</field></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"ci2\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"lc2\"><field name=\"OP\">GTE</field><value name=\"A\"><block type=\"variables_get\" id=\"vg2\"><field name=\"VAR\">luz</field></block></value><value name=\"B\"><block type=\"math_number\" id=\"mn2\"><field name=\"NUM\">300</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dw4\"><field name=\"PIN\">12</field><field name=\"STATE\">LOW</field><next><block type=\"arduino_digital_write\" id=\"dw5\"><field name=\"PIN\">11</field><field name=\"STATE\">LOW</field><next><block type=\"arduino_digital_write\" id=\"dw6\"><field name=\"PIN\">10</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></statement><next><block type=\"arduino_delay\" id=\"dl1\"><value name=\"MS\"><block type=\"math_number\" id=\"mn3\"><field name=\"NUM\">500</field></block></value></block></next></block></next></block></next></block></statement></block></xml>",
   bluetooth_led: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_bt_begin\" id=\"btb_led\"><field name=\"RX\">10</field><field name=\"TX\">11</field><field name=\"BAUD\">9600</field><next><block type=\"arduino_pin_mode\" id=\"pm_led\"><field name=\"PIN\">13</field><field name=\"MODE\">OUTPUT</field></block></next></block></statement><statement name=\"LOOP\"><block type=\"controls_if\" id=\"ci_outer_led\"><value name=\"IF0\"><block type=\"arduino_bt_available\" id=\"btav_led\"></block></value><statement name=\"DO0\"><block type=\"arduino_bt_leer_texto\" id=\"btlt1\"><next><block type=\"controls_if\" id=\"ci_encender\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_encender_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_encender_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_encender_b\"><field name=\"TEXT\">encender</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dwon\"><field name=\"PIN\">13</field><field name=\"STATE\">HIGH</field></block></statement><next><block type=\"controls_if\" id=\"ci_apagar\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_apagar_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_apagar_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_apagar_b\"><field name=\"TEXT\">apagar</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dwoff\"><field name=\"PIN\">13</field><field name=\"STATE\">LOW</field></block></statement></block></next></block></next></block></statement></block></statement></block></xml>",
@@ -1673,6 +1743,31 @@ async function iniciarMonitor() {
     leerPuertoSerial();
   } catch (err) {
     showStatus("No se pudo abrir el puerto serial: " + err.message, "err");
+  }
+}
+
+async function enviarSerial() {
+  var input = document.getElementById("serialInput");
+  var texto = input.value;
+  if (!serialPort || !serialPort.writable || !serialKeepReading) {
+    showStatus("Primero inicia el Monitor Serial para enviar datos.", "err");
+    return;
+  }
+  if (!texto) return;
+
+  var ending = document.getElementById("serialLineEnding").value
+    .replace("\\r", "\r")
+    .replace("\\n", "\n");
+  var writer = serialPort.writable.getWriter();
+  try {
+    var encoder = new TextEncoder();
+    await writer.write(encoder.encode(texto + ending));
+    agregarLineaSerial("-> " + texto);
+    input.value = "";
+  } catch (err) {
+    showStatus("Error al enviar por Serial: " + err.message, "err");
+  } finally {
+    writer.releaseLock();
   }
 }
 
