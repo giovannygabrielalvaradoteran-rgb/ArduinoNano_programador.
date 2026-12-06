@@ -30,7 +30,7 @@ h2{color:#333;margin-bottom:8px;font-size:22px;}
 .btn-serial-stop {background:#dc3545;color:white;}
 .btn-serial-clear {background:#6c757d;color:white;}
 .btn-serial-send {background:#00979D;color:white;padding:7px 12px !important;}
-#codeArea {width:100%;height:150px;font-family:"Fira Code","Courier New",monospace;font-size:12px;margin-top:10px;padding:10px;border:2px solid #ddd;border-radius:8px;background:#1e1e1e;color:#d4d4d4;resize:vertical;}
+#codeArea {width:100%;height:170px;font-family:"Fira Code","Courier New",monospace;font-size:12px;margin-top:10px;padding:10px;border:2px solid #ddd;border-radius:8px;background:#1e1e1e;color:#d4d4d4;resize:vertical;}
 #statusArea {margin-top:8px;padding:8px 12px;border-radius:5px;font-size:13px;display:none;align-items:center;gap:6px;}
 .status-ok {background:#d4edda;color:#155724;border:1px solid #c3e6cb;display:flex !important;}
 .status-err {background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;display:flex !important;}
@@ -204,6 +204,12 @@ input[type="file"]{display:none;}
 <block type="arduino_map"></block>
 <block type="arduino_millis"></block>
 </category>
+<category name="Funciones" colour="#795548">
+<block type="arduino_func_void"></block>
+<block type="arduino_func_call_void"></block>
+<block type="arduino_func_return"></block>
+<block type="arduino_func_call_val"></block>
+</category>
 <category name="Texto" colour="#8E44AD">
 <block type="text"><field name="TEXT">Hola</field></block>
 <block type="text_join"></block>
@@ -231,10 +237,8 @@ input[type="file"]{display:none;}
 <category name="Variables" colour="#E65100" custom="VARIABLE"></category>
 </xml>
 <script>
-// Reemplaza por la URL de tu servicio en Render (sin barra "/" al final)
 const COMPILER_URL = "https://arduino-nano-compiler.onrender.com";
 
-// ========== PALETA UNIFICADA DE COLORES POR CATEGORIA ==========
 const COLORES = {
   ARDUINO: "#00979D",
   SALIDAS: "#E74C3C",
@@ -243,12 +247,47 @@ const COLORES = {
   BLUETOOTH: "#2980B9",
   PANTALLA: "#16A085",
   UTILIDADES: "#F39C12",
+  FUNCIONES: "#795548",
   TEXTO: "#8E44AD",
   CONTROL: "#FFAB19",
   LOGICA: "#2ECC71",
   MATEMATICAS: "#5C6BC0",
   VARIABLES: "#E65100"
 };
+
+const TIPOS_VARIABLE = [
+  ["entero (int)", "int"],
+  ["decimal (float)", "float"],
+  ["largo (long)", "long"],
+  ["largo sin signo (unsigned long)", "unsigned long"],
+  ["texto (String)", "String"],
+  ["booleano (bool)", "bool"]
+];
+
+const TIPOS_RETORNO = [
+  ["entero (int)", "int"],
+  ["decimal (float)", "float"],
+  ["largo (long)", "long"],
+  ["texto (String)", "String"],
+  ["booleano (bool)", "bool"]
+];
+
+function sanitizarIdentificadorC(rawName, fallback) {
+  var clean = String(rawName || "")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9_]/g, "_")
+    .replace(/^([0-9])/, "_$1");
+  return clean || fallback;
+}
+
+function valorInicialPorTipo(tipo) {
+  switch (tipo) {
+    case "float": return "0.0";
+    case "String": return '""';
+    case "bool": return "false";
+    default: return "0";
+  }
+}
 
 // ========== BLOQUES PERSONALIZADOS ==========
 Blockly.Blocks["arduino_setup_loop"] = {
@@ -259,6 +298,67 @@ Blockly.Blocks["arduino_setup_loop"] = {
     this.appendStatementInput("LOOP").setCheck(null).appendField("loop");
     this.setTooltip("Bloque principal.");
     this.setDeletable(false);
+  }
+};
+
+Blockly.Blocks["arduino_var_type"] = {
+  init: function() {
+    this.setColour(COLORES.VARIABLES);
+    this.appendDummyInput()
+      .appendField("tipo de")
+      .appendField(new Blockly.FieldVariable("miVariable"), "VAR")
+      .appendField("es")
+      .appendField(new Blockly.FieldDropdown(TIPOS_VARIABLE), "TYPE");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setTooltip("Define el tipo de dato C++ para una variable.");
+  }
+};
+
+Blockly.Blocks["arduino_func_void"] = {
+  init: function() {
+    this.setColour(COLORES.FUNCIONES);
+    this.appendDummyInput()
+      .appendField("funcion void")
+      .appendField(new Blockly.FieldTextInput("miFuncion"), "NAME");
+    this.appendStatementInput("DO").setCheck(null).appendField("hacer");
+    this.setTooltip("Define una función que no devuelve valor (void).");
+  }
+};
+
+Blockly.Blocks["arduino_func_call_void"] = {
+  init: function() {
+    this.setColour(COLORES.FUNCIONES);
+    this.appendDummyInput()
+      .appendField("llamar funcion")
+      .appendField(new Blockly.FieldTextInput("miFuncion"), "NAME");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setTooltip("Llama a una función void por su nombre.");
+  }
+};
+
+Blockly.Blocks["arduino_func_return"] = {
+  init: function() {
+    this.setColour(COLORES.FUNCIONES);
+    this.appendDummyInput()
+      .appendField("funcion")
+      .appendField(new Blockly.FieldDropdown(TIPOS_RETORNO), "TYPE")
+      .appendField(new Blockly.FieldTextInput("calcularValor"), "NAME");
+    this.appendStatementInput("DO").setCheck(null).appendField("hacer");
+    this.appendValueInput("RETURN").setCheck(null).appendField("devolver");
+    this.setTooltip("Define una función que devuelve un valor del tipo elegido.");
+  }
+};
+
+Blockly.Blocks["arduino_func_call_val"] = {
+  init: function() {
+    this.setColour(COLORES.FUNCIONES);
+    this.appendDummyInput()
+      .appendField("valor de funcion")
+      .appendField(new Blockly.FieldTextInput("calcularValor"), "NAME");
+    this.setOutput(true, null);
+    this.setTooltip("Llama a una función con retorno y usa su resultado.");
   }
 };
 
@@ -981,21 +1081,62 @@ Arduino.ORDER_NONE = 99;
 
 Arduino.init = function(workspace) {
   this.definitions_ = Object.create(null);
-  this.functionNames_ = Object.create(null);
+  this.userFunctions_ = Object.create(null);
+  this.varTypes_ = Object.create(null);
+  this.usedVars_ = Object.create(null);
   this.setups_ = Object.create(null);
   this.nameDB_ = new Blockly.Names(this.RESERVED_WORDS_ || "");
   this.nameDB_.setVariableMap(workspace.getVariableMap());
   this.nameDB_.populateVariables(workspace);
   this.nameDB_.populateProcedures(workspace);
+
+  // Recolectar tipos explícitos definidos con bloques arduino_var_type
+  var allBlocks = workspace.getAllBlocks(false);
+  for (var i = 0; i < allBlocks.length; i++) {
+    var b = allBlocks[i];
+    if (b.type === "arduino_var_type") {
+      var varName = this.nameDB_.getName(b.getFieldValue("VAR"), "VARIABLE");
+      this.varTypes_[varName] = b.getFieldValue("TYPE") || "unsigned long";
+    }
+  }
+};
+
+Arduino.registrarVariable = function(varName, withDefaultInit) {
+  this.usedVars_[varName] = true;
+  var tipo = this.varTypes_[varName] || "unsigned long";
+  if (withDefaultInit) {
+    this.definitions_["var_decl_" + varName] = tipo + " " + varName + " = " + valorInicialPorTipo(tipo) + ";";
+  } else if (!this.definitions_["var_decl_" + varName]) {
+    this.definitions_["var_decl_" + varName] = tipo + " " + varName + ";";
+  }
 };
 
 Arduino.finish = function(code) {
+  // Asegurar declaración de variables marcadas con tipo aunque no se hayan leído aún
+  for (var v in this.varTypes_) {
+    if (!this.definitions_["var_decl_" + v]) {
+      var tipo = this.varTypes_[v];
+      this.definitions_["var_decl_" + v] = tipo + " " + v + " = " + valorInicialPorTipo(tipo) + ";";
+    }
+  }
+
   var definitions = [];
   for (var name in this.definitions_) definitions.push(this.definitions_[name]);
+
+  var funcs = [];
+  for (var fn in this.userFunctions_) funcs.push(this.userFunctions_[fn]);
+
   this.definitions_ = Object.create(null);
-  this.functionNames_ = Object.create(null);
+  this.userFunctions_ = Object.create(null);
+  this.varTypes_ = Object.create(null);
+  this.usedVars_ = Object.create(null);
   if (this.nameDB_) this.nameDB_.reset();
-  return definitions.join("\n") + "\n" + code;
+
+  var parts = [];
+  if (definitions.length) parts.push(definitions.join("\n"));
+  if (funcs.length) parts.push(funcs.join("\n\n"));
+  parts.push(code);
+  return parts.join("\n\n");
 };
 
 Arduino.scrub_ = function(block, code, opt_thisOnly) {
@@ -1010,6 +1151,41 @@ Arduino.forBlock["arduino_setup_loop"] = function(block, generator) {
   var autoSetup = "";
   for (var name in generator.setups_) autoSetup += generator.setups_[name];
   return "void setup(){\n" + autoSetup + (setupCode || "\n") + "}\n\nvoid loop(){\n" + (loopCode || "\n") + "}\n";
+};
+
+Arduino.forBlock["arduino_var_type"] = function(block, generator) {
+  var v = generator.nameDB_.getName(block.getFieldValue("VAR"), "VARIABLE");
+  var tipo = block.getFieldValue("TYPE") || "unsigned long";
+  generator.varTypes_[v] = tipo;
+  generator.registrarVariable(v, true);
+  return "";
+};
+
+Arduino.forBlock["arduino_func_void"] = function(block, generator) {
+  var fnName = sanitizarIdentificadorC(block.getFieldValue("NAME"), "miFuncion");
+  var body = generator.statementToCode(block, "DO");
+  generator.userFunctions_["fn_" + fnName] = "void " + fnName + "(){\n" + body + "}\n";
+  return "";
+};
+
+Arduino.forBlock["arduino_func_call_void"] = function(block) {
+  var fnName = sanitizarIdentificadorC(block.getFieldValue("NAME"), "miFuncion");
+  return fnName + "();\n";
+};
+
+Arduino.forBlock["arduino_func_return"] = function(block, generator) {
+  var retType = block.getFieldValue("TYPE") || "int";
+  var fnName = sanitizarIdentificadorC(block.getFieldValue("NAME"), "calcularValor");
+  var body = generator.statementToCode(block, "DO");
+  var retVal = generator.valueToCode(block, "RETURN", Arduino.ORDER_NONE) || valorInicialPorTipo(retType);
+  generator.userFunctions_["fn_" + fnName] =
+    retType + " " + fnName + "(){\n" + body + "  return " + retVal + ";\n}\n";
+  return "";
+};
+
+Arduino.forBlock["arduino_func_call_val"] = function(block) {
+  var fnName = sanitizarIdentificadorC(block.getFieldValue("NAME"), "calcularValor");
+  return [fnName + "()", Arduino.ORDER_ATOMIC];
 };
 
 Arduino.forBlock["arduino_pin_mode"] = function(block) { return "pinMode(" + block.getFieldValue("PIN") + "," + block.getFieldValue("MODE") + ");\n"; };
@@ -1404,13 +1580,13 @@ Arduino.forBlock["controls_for"] = function(block, generator) {
 };
 Arduino.forBlock["variables_get"] = function(block, generator) {
   var v = generator.nameDB_.getName(block.getFieldValue("VAR"), "VARIABLE");
-  if (!generator.definitions_["var_decl_" + v]) generator.definitions_["var_decl_" + v] = "unsigned long " + v + " = 0;";
+  generator.registrarVariable(v, true);
   return [v, Arduino.ORDER_ATOMIC];
 };
 Arduino.forBlock["variables_set"] = function(block, generator) {
   var val = generator.valueToCode(block, "VALUE", 14) || "0";
   var v = generator.nameDB_.getName(block.getFieldValue("VAR"), "VARIABLE");
-  if (!generator.definitions_["var_decl_" + v]) generator.definitions_["var_decl_" + v] = "unsigned long " + v + ";";
+  generator.registrarVariable(v, false);
   return v + " = " + val + ";\n";
 };
 
@@ -1599,7 +1775,6 @@ async function flashHexStk500(port, baudRate, hexText, onProgress) {
     writer = port.writable.getWriter();
     lector = crearLectorSTK(port);
 
-    // Reset del Nano via DTR/RTS
     await port.setSignals({ dataTerminalReady: true, requestToSend: true });
     await sleep(250);
     await port.setSignals({ dataTerminalReady: false, requestToSend: false });
@@ -1618,7 +1793,7 @@ async function flashHexStk500(port, baudRate, hexText, onProgress) {
       throw new Error("No se sincronizo con el bootloader. Prueba cambiar entre Old Bootloader (57600) y New Bootloader (115200).");
     }
 
-    await stkCmd(writer, lector, new Uint8Array([0x50, CRC_EOP]), 1000); // modo programacion
+    await stkCmd(writer, lector, new Uint8Array([0x50, CRC_EOP]), 1000);
 
     var flash = parseIntelHex(hexText);
     var pageSize = 128;
@@ -1641,7 +1816,7 @@ async function flashHexStk500(port, baudRate, hexText, onProgress) {
       if (onProgress) onProgress(Math.min(100, Math.round(((addr + chunkLen) / flash.length) * 100)));
     }
 
-    await stkCmd(writer, lector, new Uint8Array([0x51, CRC_EOP]), 1000); // salir
+    await stkCmd(writer, lector, new Uint8Array([0x51, CRC_EOP]), 1000);
   } finally {
     if (lector) await lector.cerrar();
     if (writer) { try { writer.releaseLock(); } catch (_e) {} }
@@ -1853,7 +2028,33 @@ var workspace = Blockly.inject("blocklyDiv", {
   grid: { spacing: 20, length: 3, colour: "#ccc", snap: true }
 });
 
-// Hacer que controls_if y controls_ifelse usen el color de Control (#FFAB19) en lugar de logic_blocks
+// Incluir el bloque de tipo de variable dentro de la categoría dinámica Variables
+workspace.registerToolboxCategoryCallback("VARIABLES", function(ws) {
+  var xmlList = [];
+  var btnXml = Blockly.utils.xml.textToDom('<button text="Crear variable..." callbackKey="CREATE_VARIABLE"></button>');
+  xmlList.push(btnXml);
+
+  var typeBlockXml = Blockly.utils.xml.textToDom('<block type="arduino_var_type"></block>');
+  xmlList.push(typeBlockXml);
+
+  var varModels = ws.getVariableMap().getAllVariables();
+  for (var i = 0; i < varModels.length; i++) {
+    var vName = varModels[i].name;
+    var setBlock = Blockly.utils.xml.textToDom(
+      '<block type="variables_set"><field name="VAR">' + vName + '</field></block>'
+    );
+    var getBlock = Blockly.utils.xml.textToDom(
+      '<block type="variables_get"><field name="VAR">' + vName + '</field></block>'
+    );
+    xmlList.push(setBlock, getBlock);
+  }
+  return xmlList;
+});
+
+workspace.registerButtonCallback("CREATE_VARIABLE", function(button) {
+  Blockly.Variables.createVariableButtonHandler(button.getTargetWorkspace());
+});
+
 ["controls_if", "controls_ifelse"].forEach(function(type) {
   var origInit = Blockly.Blocks[type].init;
   Blockly.Blocks[type].init = function() {
