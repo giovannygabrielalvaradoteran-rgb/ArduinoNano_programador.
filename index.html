@@ -1390,12 +1390,27 @@ Arduino.forBlock["arduino_rgb"] = function(block, generator) {
 };
 
 Arduino.forBlock["arduino_motor"] = function(block, generator) {
-  var in1 = block.getFieldValue("IN1"), in2 = block.getFieldValue("IN2"), dir = block.getFieldValue("DIR");
+  var in1 = Number(block.getFieldValue("IN1"));
+  var in2 = Number(block.getFieldValue("IN2"));
+  var dir = block.getFieldValue("DIR");
   var speed = generator.valueToCode(block, "SPEED", Arduino.ORDER_ATOMIC) || "255";
+  var pwmPins = [3, 5, 6, 9, 10, 11];
+
   generator.setups_["motor_in1_" + in1] = "  pinMode(" + in1 + ",OUTPUT);\n";
   generator.setups_["motor_in2_" + in2] = "  pinMode(" + in2 + ",OUTPUT);\n";
-  if (dir === "FORWARD") return "digitalWrite(" + in1 + ",HIGH);\ndigitalWrite(" + in2 + ",LOW);\nanalogWrite(" + in1 + "," + speed + ");\n";
-  if (dir === "BACKWARD") return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",HIGH);\nanalogWrite(" + in2 + "," + speed + ");\n";
+
+  if (dir === "FORWARD") {
+    if (pwmPins.indexOf(in1) === -1) {
+      return "digitalWrite(" + in1 + ",HIGH);\ndigitalWrite(" + in2 + ",LOW);\n";
+    }
+    return "digitalWrite(" + in2 + ",LOW);\nanalogWrite(" + in1 + "," + speed + ");\n";
+  }
+  if (dir === "BACKWARD") {
+    if (pwmPins.indexOf(in2) === -1) {
+      return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",HIGH);\n";
+    }
+    return "digitalWrite(" + in1 + ",LOW);\nanalogWrite(" + in2 + "," + speed + ");\n";
+  }
   return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",LOW);\n";
 };
 
