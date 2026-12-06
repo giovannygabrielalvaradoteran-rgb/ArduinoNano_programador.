@@ -146,6 +146,7 @@ input[type="file"]{display:none;}
 <block type="arduino_servo360_write"></block>
 <block type="arduino_rgb"></block>
 <block type="arduino_motor"></block>
+<block type="arduino_motor_en"></block>
 </category>
 <category name="Sensores" colour="#9B59B6">
 <block type="arduino_ultrasonic_read"></block>
@@ -667,6 +668,25 @@ Blockly.Blocks["arduino_motor"] = {
     this.setInputsInline(true);
   }
 };
+Blockly.Blocks["arduino_motor_en"] = {
+  init: function() {
+    this.setColour(COLORES.SALIDAS);
+    this.appendDummyInput()
+      .appendField("motor DC IN1")
+      .appendField(new Blockly.FieldNumber(7, 0, 19), "IN1")
+      .appendField("IN2")
+      .appendField(new Blockly.FieldNumber(8, 0, 19), "IN2")
+      .appendField("ENA (PWM)")
+      .appendField(new Blockly.FieldDropdown([["3","3"],["5","5"],["6","6"],["9","9"],["10","10"],["11","11"]]), "ENA");
+    this.appendDummyInput()
+      .appendField("direccion")
+      .appendField(new Blockly.FieldDropdown([["adelante","FORWARD"],["atras","BACKWARD"],["detener","STOP"]]), "DIR");
+    this.appendValueInput("SPEED").setCheck("Number").appendField("velocidad PWM");
+    this.setPreviousStatement(true, null);
+    this.setNextStatement(true, null);
+    this.setInputsInline(true);
+  }
+};  
 
 Blockly.Blocks["arduino_joystick_x"] = {
   init: function() {
@@ -1413,7 +1433,26 @@ Arduino.forBlock["arduino_motor"] = function(block, generator) {
   }
   return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",LOW);\n";
 };
+  
+Arduino.forBlock["arduino_motor_en"] = function(block, generator) {
+  var in1 = block.getFieldValue("IN1");
+  var in2 = block.getFieldValue("IN2");
+  var ena = block.getFieldValue("ENA");
+  var dir = block.getFieldValue("DIR");
+  var speed = generator.valueToCode(block, "SPEED", Arduino.ORDER_ATOMIC) || "200";
 
+  generator.setups_["motor_en_in1_" + in1] = "  pinMode(" + in1 + ",OUTPUT);\n";
+  generator.setups_["motor_en_in2_" + in2] = "  pinMode(" + in2 + ",OUTPUT);\n";
+  generator.setups_["motor_en_ena_" + ena] = "  pinMode(" + ena + ",OUTPUT);\n";
+
+  if (dir === "FORWARD") {
+    return "digitalWrite(" + in1 + ",HIGH);\ndigitalWrite(" + in2 + ",LOW);\nanalogWrite(" + ena + "," + speed + ");\n";
+  }
+  if (dir === "BACKWARD") {
+    return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",HIGH);\nanalogWrite(" + ena + "," + speed + ");\n";
+  }
+  return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",LOW);\nanalogWrite(" + ena + ",0);\n";
+};
 Arduino.forBlock["arduino_joystick_x"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
 Arduino.forBlock["arduino_joystick_y"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
 
