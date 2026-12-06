@@ -30,7 +30,7 @@ h2{color:#333;margin-bottom:8px;font-size:22px;}
 .btn-serial-stop {background:#dc3545;color:white;}
 .btn-serial-clear {background:#6c757d;color:white;}
 .btn-serial-send {background:#00979D;color:white;padding:7px 12px !important;}
-#codeArea {width:100%;height:170px;font-family:"Fira Code","Courier New",monospace;font-size:12px;margin-top:10px;padding:10px;border:2px solid #ddd;border-radius:8px;background:#1e1e1e;color:#d4d4d4;resize:vertical;}
+#codeArea {width:100%;height:175px;font-family:"Fira Code","Courier New",monospace;font-size:12px;margin-top:10px;padding:10px;border:2px solid #ddd;border-radius:8px;background:#1e1e1e;color:#d4d4d4;resize:vertical;}
 #statusArea {margin-top:8px;padding:8px 12px;border-radius:5px;font-size:13px;display:none;align-items:center;gap:6px;}
 .status-ok {background:#d4edda;color:#155724;border:1px solid #c3e6cb;display:flex !important;}
 .status-err {background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;display:flex !important;}
@@ -256,6 +256,8 @@ const COLORES = {
   VARIABLES: "#E65100"
 };
 
+const NANO_PWM_PINS = [3, 5, 6, 9, 10, 11];
+
 const TIPOS_VARIABLE = [
   ["entero (int)", "int"],
   ["decimal (float)", "float"],
@@ -272,6 +274,10 @@ const TIPOS_RETORNO = [
   ["texto (String)", "String"],
   ["booleano (bool)", "bool"]
 ];
+
+function esPinPwmNano(pin) {
+  return NANO_PWM_PINS.indexOf(Number(pin)) !== -1;
+}
 
 function sanitizarIdentificadorC(rawName, fallback) {
   var clean = String(rawName || "")
@@ -306,13 +312,13 @@ Blockly.Blocks["arduino_var_type"] = {
   init: function() {
     this.setColour(COLORES.VARIABLES);
     this.appendDummyInput()
-      .appendField("tipo de")
+      .appendField("forzar tipo de")
       .appendField(new Blockly.FieldVariable("miVariable"), "VAR")
-      .appendField("es")
+      .appendField("a")
       .appendField(new Blockly.FieldDropdown(TIPOS_VARIABLE), "TYPE");
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
-    this.setTooltip("Define el tipo de dato C++ para una variable.");
+    this.setTooltip("Opcional: fuerza manualmente el tipo de dato C++ de una variable.");
   }
 };
 
@@ -651,11 +657,12 @@ Blockly.Blocks["arduino_rgb"] = {
   }
 };
 
+// Motor DC de 2 pines (sin ENA): requiere PWM en el pin activo para modular velocidad
 Blockly.Blocks["arduino_motor"] = {
   init: function() {
     this.setColour(COLORES.SALIDAS);
     this.appendDummyInput()
-      .appendField("motor DC IN1")
+      .appendField("motor DC (2 pines) IN1")
       .appendField(new Blockly.FieldNumber(5, 0, 19), "IN1")
       .appendField("IN2")
       .appendField(new Blockly.FieldNumber(6, 0, 19), "IN2");
@@ -666,18 +673,21 @@ Blockly.Blocks["arduino_motor"] = {
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setInputsInline(true);
+    this.setTooltip("Control directo sin pin Enable. En Arduino Nano, el pin activo debe soportar PWM (3, 5, 6, 9, 10, 11).");
   }
 };
+
+// Motor DC de 3 pines (con ENA): IN1 e IN2 definen sentido, ENA controla velocidad por PWM
 Blockly.Blocks["arduino_motor_en"] = {
   init: function() {
     this.setColour(COLORES.SALIDAS);
     this.appendDummyInput()
-      .appendField("motor DC IN1")
+      .appendField("motor DC (3 pines) IN1")
       .appendField(new Blockly.FieldNumber(7, 0, 19), "IN1")
       .appendField("IN2")
       .appendField(new Blockly.FieldNumber(8, 0, 19), "IN2")
-      .appendField("ENA (PWM)")
-      .appendField(new Blockly.FieldDropdown([["3","3"],["5","5"],["6","6"],["9","9"],["10","10"],["11","11"]]), "ENA");
+      .appendField("ENA")
+      .appendField(new Blockly.FieldNumber(9, 0, 19), "ENA");
     this.appendDummyInput()
       .appendField("direccion")
       .appendField(new Blockly.FieldDropdown([["adelante","FORWARD"],["atras","BACKWARD"],["detener","STOP"]]), "DIR");
@@ -685,8 +695,9 @@ Blockly.Blocks["arduino_motor_en"] = {
     this.setPreviousStatement(true, null);
     this.setNextStatement(true, null);
     this.setInputsInline(true);
+    this.setTooltip("Control con IN1, IN2 y Enable (ENA). En Arduino Nano, ENA debe ser un pin PWM (3, 5, 6, 9, 10, 11).");
   }
-};  
+};
 
 Blockly.Blocks["arduino_joystick_x"] = {
   init: function() {
@@ -1099,10 +1110,114 @@ Arduino.forBlock = Object.create(null);
 Arduino.ORDER_ATOMIC = 0;
 Arduino.ORDER_NONE = 99;
 
+const PRIORIDAD_TIPO = {
+  "String": 6,
+  "float": 5,
+  "unsigned long": 4,
+  "long": 3,
+  "int": 2,
+  "bool": 1
+};
+
+Arduino.inferirTipoDeBloque = function(valBlock, funcReturnTypes, varTypes) {
+  if (!valBlock) return null;
+  var t = valBlock.type;
+
+  if (
+    t === "text" ||
+    t === "text_join" ||
+    t === "arduino_serial_read_string" ||
+    t === "arduino_serial_texto" ||
+    t === "arduino_bt_read_string" ||
+    t === "arduino_bt_texto" ||
+    t === "arduino_rfid_uid"
+  ) {
+    return "String";
+  }
+
+  if (
+    t === "logic_boolean" ||
+    t === "logic_compare" ||
+    t === "logic_operation" ||
+    t === "logic_negate" ||
+    t === "arduino_button" ||
+    t === "arduino_joystick_button" ||
+    t === "arduino_pir_read" ||
+    t === "arduino_ld2410_read" ||
+    t === "arduino_serial_available" ||
+    t === "arduino_bt_available" ||
+    t === "arduino_rfid_present"
+  ) {
+    return "bool";
+  }
+
+  if (t === "arduino_millis") {
+    return "unsigned long";
+  }
+
+  if (
+    t === "arduino_dht_temp" ||
+    t === "arduino_dht_hum" ||
+    t === "arduino_bmp_temp" ||
+    t === "arduino_bmp_pressure" ||
+    t === "arduino_bmp_altitude"
+  ) {
+    return "float";
+  }
+
+  if (t === "math_number") {
+    var numStr = String(valBlock.getFieldValue("NUM") || "0");
+    return numStr.indexOf(".") !== -1 ? "float" : "int";
+  }
+
+  if (t === "math_arithmetic") {
+    var op = valBlock.getFieldValue("OP");
+    if (op === "DIVIDE") return "float";
+    var tipoA = this.inferirTipoDeBloque(valBlock.getInputTargetBlock("A"), funcReturnTypes, varTypes);
+    var tipoB = this.inferirTipoDeBloque(valBlock.getInputTargetBlock("B"), funcReturnTypes, varTypes);
+    if (tipoA === "float" || tipoB === "float") return "float";
+    return "int";
+  }
+
+  if (t === "arduino_func_call_val") {
+    var fnName = sanitizarIdentificadorC(valBlock.getFieldValue("NAME"), "calcularValor");
+    return funcReturnTypes[fnName] || "int";
+  }
+
+  if (t === "variables_get") {
+    var otherVar = this.nameDB_.getName(valBlock.getFieldValue("VAR"), "VARIABLE");
+    return varTypes[otherVar] || null;
+  }
+
+  if (
+    t === "arduino_ultrasonic_read" ||
+    t === "arduino_analog_read" ||
+    t === "arduino_digital_read" ||
+    t === "arduino_potentiometer" ||
+    t === "arduino_ldr" ||
+    t === "arduino_joystick_x" ||
+    t === "arduino_joystick_y" ||
+    t === "arduino_mq_read" ||
+    t === "arduino_sound_read" ||
+    t === "arduino_vl53_distance" ||
+    t === "arduino_color_red" ||
+    t === "arduino_color_green" ||
+    t === "arduino_color_blue" ||
+    t === "arduino_bt_read" ||
+    t === "arduino_map" ||
+    t === "math_random_int"
+  ) {
+    return "int";
+  }
+
+  return null;
+};
+
 Arduino.init = function(workspace) {
   this.definitions_ = Object.create(null);
   this.userFunctions_ = Object.create(null);
   this.varTypes_ = Object.create(null);
+  this.explicitTypes_ = Object.create(null);
   this.usedVars_ = Object.create(null);
   this.setups_ = Object.create(null);
   this.nameDB_ = new Blockly.Names(this.RESERVED_WORDS_ || "");
@@ -1110,20 +1225,49 @@ Arduino.init = function(workspace) {
   this.nameDB_.populateVariables(workspace);
   this.nameDB_.populateProcedures(workspace);
 
-  // Recolectar tipos explícitos definidos con bloques arduino_var_type
   var allBlocks = workspace.getAllBlocks(false);
+  var funcReturnTypes = Object.create(null);
+
   for (var i = 0; i < allBlocks.length; i++) {
     var b = allBlocks[i];
-    if (b.type === "arduino_var_type") {
-      var varName = this.nameDB_.getName(b.getFieldValue("VAR"), "VARIABLE");
-      this.varTypes_[varName] = b.getFieldValue("TYPE") || "unsigned long";
+    if (b.type === "arduino_func_return") {
+      var fnName = sanitizarIdentificadorC(b.getFieldValue("NAME"), "calcularValor");
+      funcReturnTypes[fnName] = b.getFieldValue("TYPE") || "int";
+    } else if (b.type === "arduino_var_type") {
+      var manualVar = this.nameDB_.getName(b.getFieldValue("VAR"), "VARIABLE");
+      var manualType = b.getFieldValue("TYPE") || "int";
+      this.explicitTypes_[manualVar] = manualType;
+      this.varTypes_[manualVar] = manualType;
+    }
+  }
+
+  for (var pass = 0; pass < 2; pass++) {
+    for (var j = 0; j < allBlocks.length; j++) {
+      var blk = allBlocks[j];
+      if (blk.type === "variables_set") {
+        var vName = this.nameDB_.getName(blk.getFieldValue("VAR"), "VARIABLE");
+        if (this.explicitTypes_[vName]) continue;
+        var valBlk = blk.getInputTargetBlock("VALUE");
+        var inferido = this.inferirTipoDeBloque(valBlk, funcReturnTypes, this.varTypes_);
+        if (inferido) {
+          var actual = this.varTypes_[vName];
+          if (!actual || (PRIORIDAD_TIPO[inferido] || 0) > (PRIORIDAD_TIPO[actual] || 0)) {
+            this.varTypes_[vName] = inferido;
+          }
+        }
+      } else if (blk.type === "controls_for") {
+        var loopVar = this.nameDB_.getName(blk.getFieldValue("VAR"), "VARIABLE");
+        if (!this.explicitTypes_[loopVar] && !this.varTypes_[loopVar]) {
+          this.varTypes_[loopVar] = "int";
+        }
+      }
     }
   }
 };
 
 Arduino.registrarVariable = function(varName, withDefaultInit) {
   this.usedVars_[varName] = true;
-  var tipo = this.varTypes_[varName] || "unsigned long";
+  var tipo = this.varTypes_[varName] || "int";
   if (withDefaultInit) {
     this.definitions_["var_decl_" + varName] = tipo + " " + varName + " = " + valorInicialPorTipo(tipo) + ";";
   } else if (!this.definitions_["var_decl_" + varName]) {
@@ -1132,7 +1276,6 @@ Arduino.registrarVariable = function(varName, withDefaultInit) {
 };
 
 Arduino.finish = function(code) {
-  // Asegurar declaración de variables marcadas con tipo aunque no se hayan leído aún
   for (var v in this.varTypes_) {
     if (!this.definitions_["var_decl_" + v]) {
       var tipo = this.varTypes_[v];
@@ -1149,6 +1292,7 @@ Arduino.finish = function(code) {
   this.definitions_ = Object.create(null);
   this.userFunctions_ = Object.create(null);
   this.varTypes_ = Object.create(null);
+  this.explicitTypes_ = Object.create(null);
   this.usedVars_ = Object.create(null);
   if (this.nameDB_) this.nameDB_.reset();
 
@@ -1175,7 +1319,8 @@ Arduino.forBlock["arduino_setup_loop"] = function(block, generator) {
 
 Arduino.forBlock["arduino_var_type"] = function(block, generator) {
   var v = generator.nameDB_.getName(block.getFieldValue("VAR"), "VARIABLE");
-  var tipo = block.getFieldValue("TYPE") || "unsigned long";
+  var tipo = block.getFieldValue("TYPE") || "int";
+  generator.explicitTypes_[v] = tipo;
   generator.varTypes_[v] = tipo;
   generator.registrarVariable(v, true);
   return "";
@@ -1409,35 +1554,36 @@ Arduino.forBlock["arduino_rgb"] = function(block, generator) {
   return "analogWrite(" + r + "," + rval + ");\nanalogWrite(" + g + "," + gval + ");\nanalogWrite(" + b + "," + bval + ");\n";
 };
 
+// Motor DC (2 pines, sin ENA) con validación PWM en el pin activo
 Arduino.forBlock["arduino_motor"] = function(block, generator) {
   var in1 = Number(block.getFieldValue("IN1"));
   var in2 = Number(block.getFieldValue("IN2"));
   var dir = block.getFieldValue("DIR");
-  var speed = generator.valueToCode(block, "SPEED", Arduino.ORDER_ATOMIC) || "255";
-  var pwmPins = [3, 5, 6, 9, 10, 11];
+  var speed = generator.valueToCode(block, "SPEED", Arduino.ORDER_ATOMIC) || "200";
 
   generator.setups_["motor_in1_" + in1] = "  pinMode(" + in1 + ",OUTPUT);\n";
   generator.setups_["motor_in2_" + in2] = "  pinMode(" + in2 + ",OUTPUT);\n";
 
-  if (dir === "FORWARD") {
-    if (pwmPins.indexOf(in1) === -1) {
-      return "digitalWrite(" + in1 + ",HIGH);\ndigitalWrite(" + in2 + ",LOW);\n";
-    }
-    return "digitalWrite(" + in2 + ",LOW);\nanalogWrite(" + in1 + "," + speed + ");\n";
+  if (dir === "STOP") {
+    return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",LOW);\n";
   }
-  if (dir === "BACKWARD") {
-    if (pwmPins.indexOf(in2) === -1) {
-      return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",HIGH);\n";
-    }
-    return "digitalWrite(" + in1 + ",LOW);\nanalogWrite(" + in2 + "," + speed + ");\n";
+
+  var activePin = (dir === "FORWARD") ? in1 : in2;
+  var passivePin = (dir === "FORWARD") ? in2 : in1;
+  var isPwm = esPinPwmNano(activePin);
+  var aviso = isPwm ? "" : "/* AVISO: Pin " + activePin + " sin PWM en Nano (usa 3,5,6,9,10,11) */ ";
+
+  if (!isPwm) {
+    return aviso + "digitalWrite(" + activePin + ",HIGH);\ndigitalWrite(" + passivePin + ",LOW);\n";
   }
-  return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",LOW);\n";
+  return aviso + "digitalWrite(" + passivePin + ",LOW);\nanalogWrite(" + activePin + "," + speed + ");\n";
 };
-  
+
+// Motor DC (3 pines, con ENA) con validación PWM en el pin ENA
 Arduino.forBlock["arduino_motor_en"] = function(block, generator) {
-  var in1 = block.getFieldValue("IN1");
-  var in2 = block.getFieldValue("IN2");
-  var ena = block.getFieldValue("ENA");
+  var in1 = Number(block.getFieldValue("IN1"));
+  var in2 = Number(block.getFieldValue("IN2"));
+  var ena = Number(block.getFieldValue("ENA"));
   var dir = block.getFieldValue("DIR");
   var speed = generator.valueToCode(block, "SPEED", Arduino.ORDER_ATOMIC) || "200";
 
@@ -1445,14 +1591,24 @@ Arduino.forBlock["arduino_motor_en"] = function(block, generator) {
   generator.setups_["motor_en_in2_" + in2] = "  pinMode(" + in2 + ",OUTPUT);\n";
   generator.setups_["motor_en_ena_" + ena] = "  pinMode(" + ena + ",OUTPUT);\n";
 
-  if (dir === "FORWARD") {
-    return "digitalWrite(" + in1 + ",HIGH);\ndigitalWrite(" + in2 + ",LOW);\nanalogWrite(" + ena + "," + speed + ");\n";
+  var isPwm = esPinPwmNano(ena);
+  var aviso = isPwm ? "" : "/* AVISO: ENA en pin " + ena + " no tiene PWM en Nano (usa 3,5,6,9,10,11) */ ";
+
+  if (dir === "STOP") {
+    return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",LOW);\n" +
+      (isPwm ? "analogWrite(" + ena + ",0);\n" : "digitalWrite(" + ena + ",LOW);\n");
   }
-  if (dir === "BACKWARD") {
-    return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",HIGH);\nanalogWrite(" + ena + "," + speed + ");\n";
+
+  var dirLines = (dir === "FORWARD")
+    ? "digitalWrite(" + in1 + ",HIGH);\ndigitalWrite(" + in2 + ",LOW);\n"
+    : "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",HIGH);\n";
+
+  if (!isPwm) {
+    return aviso + dirLines + "digitalWrite(" + ena + ",HIGH);\n";
   }
-  return "digitalWrite(" + in1 + ",LOW);\ndigitalWrite(" + in2 + ",LOW);\nanalogWrite(" + ena + ",0);\n";
+  return aviso + dirLines + "analogWrite(" + ena + "," + speed + ");\n";
 };
+
 Arduino.forBlock["arduino_joystick_x"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
 Arduino.forBlock["arduino_joystick_y"] = function(block) { return ["analogRead(" + block.getFieldValue("PIN") + ")", Arduino.ORDER_ATOMIC]; };
 
@@ -1654,7 +1810,7 @@ var EJEMPLOS = {
   meteo: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_serial_begin\" id=\"sb1\"><field name=\"BAUD\">9600</field></block></statement><statement name=\"LOOP\"><block type=\"arduino_serial_print\" id=\"sp1\"><value name=\"TEXT\"><block type=\"text\" id=\"t1\"><field name=\"TEXT\">Temp: </field></block></value><next><block type=\"arduino_serial_print\" id=\"sp2\"><value name=\"TEXT\"><block type=\"arduino_dht_temp\" id=\"dt1\"><field name=\"PIN\">4</field></block></value><next><block type=\"arduino_serial_println\" id=\"sp3\"><value name=\"TEXT\"><block type=\"text\" id=\"t2\"><field name=\"TEXT\"> C</field></block></value><next><block type=\"arduino_serial_print\" id=\"sp4\"><value name=\"TEXT\"><block type=\"text\" id=\"t3\"><field name=\"TEXT\">Humedad: </field></block></value><next><block type=\"arduino_serial_print\" id=\"sp5\"><value name=\"TEXT\"><block type=\"arduino_dht_hum\" id=\"dh1\"><field name=\"PIN\">4</field></block></value><next><block type=\"arduino_serial_println\" id=\"sp6\"><value name=\"TEXT\"><block type=\"text\" id=\"t4\"><field name=\"TEXT\"> %</field></block></value><next><block type=\"arduino_delay\" id=\"dl1\"><value name=\"MS\"><block type=\"math_number\" id=\"mn1\"><field name=\"NUM\">2000</field></block></value></block></next></block></next></block></next></block></next></block></next></block></next></block></statement></block></xml>",
   semaforo_ldr: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_pin_mode\" id=\"p1\"><field name=\"PIN\">10</field><field name=\"MODE\">OUTPUT</field><next><block type=\"arduino_pin_mode\" id=\"p2\"><field name=\"PIN\">11</field><field name=\"MODE\">OUTPUT</field><next><block type=\"arduino_pin_mode\" id=\"p3\"><field name=\"PIN\">12</field><field name=\"MODE\">OUTPUT</field></block></next></block></next></block></statement><statement name=\"LOOP\"><block type=\"variables_set\" id=\"vs1\"><field name=\"VAR\">luz</field><value name=\"VALUE\"><block type=\"arduino_ldr\" id=\"ldr1\"><field name=\"PIN\">A0</field></block></value><next><block type=\"controls_if\" id=\"ci1\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"lc1\"><field name=\"OP\">LT</field><value name=\"A\"><block type=\"variables_get\" id=\"vg1\"><field name=\"VAR\">luz</field></block></value><value name=\"B\"><block type=\"math_number\" id=\"mn1\"><field name=\"NUM\">300</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dw1\"><field name=\"PIN\">12</field><field name=\"STATE\">HIGH</field><next><block type=\"arduino_digital_write\" id=\"dw2\"><field name=\"PIN\">11</field><field name=\"STATE\">LOW</field><next><block type=\"arduino_digital_write\" id=\"dw3\"><field name=\"PIN\">10</field><field name=\"STATE\">LOW</field></block></next></block></next></block></statement><next><block type=\"controls_if\" id=\"ci2\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"lc2\"><field name=\"OP\">GTE</field><value name=\"A\"><block type=\"variables_get\" id=\"vg2\"><field name=\"VAR\">luz</field></block></value><value name=\"B\"><block type=\"math_number\" id=\"mn2\"><field name=\"NUM\">300</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dw4\"><field name=\"PIN\">12</field><field name=\"STATE\">LOW</field><next><block type=\"arduino_digital_write\" id=\"dw5\"><field name=\"PIN\">11</field><field name=\"STATE\">LOW</field><next><block type=\"arduino_digital_write\" id=\"dw6\"><field name=\"PIN\">10</field><field name=\"STATE\">HIGH</field></block></next></block></next></block></statement><next><block type=\"arduino_delay\" id=\"dl1\"><value name=\"MS\"><block type=\"math_number\" id=\"mn3\"><field name=\"NUM\">500</field></block></value></block></next></block></next></block></next></block></statement></block></xml>",
   bluetooth_led: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_bt_begin\" id=\"btb_led\"><field name=\"RX\">10</field><field name=\"TX\">11</field><field name=\"BAUD\">9600</field><next><block type=\"arduino_pin_mode\" id=\"pm_led\"><field name=\"PIN\">13</field><field name=\"MODE\">OUTPUT</field></block></next></block></statement><statement name=\"LOOP\"><block type=\"controls_if\" id=\"ci_outer_led\"><value name=\"IF0\"><block type=\"arduino_bt_available\" id=\"btav_led\"></block></value><statement name=\"DO0\"><block type=\"arduino_bt_leer_texto\" id=\"btlt1\"><next><block type=\"controls_if\" id=\"ci_encender\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_encender_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_encender_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_encender_b\"><field name=\"TEXT\">encender</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dwon\"><field name=\"PIN\">13</field><field name=\"STATE\">HIGH</field></block></statement><next><block type=\"controls_if\" id=\"ci_apagar\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_apagar_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_apagar_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_apagar_b\"><field name=\"TEXT\">apagar</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dwoff\"><field name=\"PIN\">13</field><field name=\"STATE\">LOW</field></block></statement></block></next></block></next></block></statement></block></statement></block></xml>",
-  carro_bluetooth: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_bt_begin\" id=\"btb_car\"><field name=\"RX\">10</field><field name=\"TX\">11</field><field name=\"BAUD\">9600</field></block></statement><statement name=\"LOOP\"><block type=\"controls_if\" id=\"ci_outer_car\"><value name=\"IF0\"><block type=\"arduino_bt_available\" id=\"btav_car\"></block></value><statement name=\"DO0\"><block type=\"arduino_bt_leer_texto\" id=\"btlt2\"><next><block type=\"controls_if\" id=\"ci_adelante\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_adelante_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_adelante_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_adelante_b\"><field name=\"TEXT\">adelante</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_motor\" id=\"mF_L\"><field name=\"IN1\">5</field><field name=\"IN2\">4</field><field name=\"DIR\">FORWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mF_L_sp\"><field name=\"NUM\">200</field></block></value><next><block type=\"arduino_motor\" id=\"mF_R\"><field name=\"IN1\">6</field><field name=\"IN2\">7</field><field name=\"DIR\">FORWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mF_R_sp\"><field name=\"NUM\">200</field></block></value></block></next></block></statement><next><block type=\"controls_if\" id=\"ci_atras\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_atras_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_atras_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_atras_b\"><field name=\"TEXT\">atras</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_motor\" id=\"mB_L\"><field name=\"IN1\">5</field><field name=\"IN2\">4</field><field name=\"DIR\">BACKWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mB_L_sp\"><field name=\"NUM\">200</field></block></value><next><block type=\"arduino_motor\" id=\"mB_R\"><field name=\"IN1\">6</field><field name=\"IN2\">7</field><field name=\"DIR\">BACKWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mB_R_sp\"><field name=\"NUM\">200</field></block></value></block></next></block></statement><next><block type=\"controls_if\" id=\"ci_izquierda\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_izquierda_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_izquierda_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_izquierda_b\"><field name=\"TEXT\">izquierda</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_motor\" id=\"mL_L\"><field name=\"IN1\">5</field><field name=\"IN2\">4</field><field name=\"DIR\">BACKWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mL_L_sp\"><field name=\"NUM\">150</field></block></value><next><block type=\"arduino_motor\" id=\"mL_R\"><field name=\"IN1\">6</field><field name=\"IN2\">7</field><field name=\"DIR\">FORWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mL_R_sp\"><field name=\"NUM\">150</field></block></value></block></next></block></statement><next><block type=\"controls_if\" id=\"ci_derecha\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_derecha_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_derecha_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_derecha_b\"><field name=\"TEXT\">derecha</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_motor\" id=\"mR_L\"><field name=\"IN1\">5</field><field name=\"IN2\">4</field><field name=\"DIR\">FORWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mR_L_sp\"><field name=\"NUM\">150</field></block></value><next><block type=\"arduino_motor\" id=\"mR_R\"><field name=\"IN1\">6</field><field name=\"IN2\">7</field><field name=\"DIR\">BACKWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mR_R_sp\"><field name=\"NUM\">150</field></block></value></block></next></block></statement><next><block type=\"controls_if\" id=\"ci_alto\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_alto_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_alto_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_alto_b\"><field name=\"TEXT\">alto</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_motor\" id=\"mS_L\"><field name=\"IN1\">5</field><field name=\"IN2\">4</field><field name=\"DIR\">STOP</field><next><block type=\"arduino_motor\" id=\"mS_R\"><field name=\"IN1\">6</field><field name=\"IN2\">7</field><field name=\"DIR\">STOP</field></block></next></block></statement></block></next></block></next></block></next></block></next></block></next></block></statement></block></statement></block></xml>",
+  carro_bluetooth: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_bt_begin\" id=\"btb_car\"><field name=\"RX\">10</field><field name=\"TX\">11</field><field name=\"BAUD\">9600</field></block></statement><statement name=\"LOOP\"><block type=\"controls_if\" id=\"ci_outer_car\"><value name=\"IF0\"><block type=\"arduino_bt_available\" id=\"btav_car\"></block></value><statement name=\"DO0\"><block type=\"arduino_bt_leer_texto\" id=\"btlt2\"><next><block type=\"controls_if\" id=\"ci_adelante\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_adelante_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_adelante_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_adelante_b\"><field name=\"TEXT\">adelante</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_motor\" id=\"mF_L\"><field name=\"IN1\">5</field><field name=\"IN2\">3</field><field name=\"DIR\">FORWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mF_L_sp\"><field name=\"NUM\">200</field></block></value><next><block type=\"arduino_motor\" id=\"mF_R\"><field name=\"IN1\">6</field><field name=\"IN2\">11</field><field name=\"DIR\">FORWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mF_R_sp\"><field name=\"NUM\">200</field></block></value></block></next></block></statement><next><block type=\"controls_if\" id=\"ci_atras\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_atras_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_atras_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_atras_b\"><field name=\"TEXT\">atras</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_motor\" id=\"mB_L\"><field name=\"IN1\">5</field><field name=\"IN2\">3</field><field name=\"DIR\">BACKWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mB_L_sp\"><field name=\"NUM\">200</field></block></value><next><block type=\"arduino_motor\" id=\"mB_R\"><field name=\"IN1\">6</field><field name=\"IN2\">11</field><field name=\"DIR\">BACKWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mB_R_sp\"><field name=\"NUM\">200</field></block></value></block></next></block></statement><next><block type=\"controls_if\" id=\"ci_izquierda\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_izquierda_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_izquierda_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_izquierda_b\"><field name=\"TEXT\">izquierda</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_motor\" id=\"mL_L\"><field name=\"IN1\">5</field><field name=\"IN2\">3</field><field name=\"DIR\">BACKWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mL_L_sp\"><field name=\"NUM\">150</field></block></value><next><block type=\"arduino_motor\" id=\"mL_R\"><field name=\"IN1\">6</field><field name=\"IN2\">11</field><field name=\"DIR\">FORWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mL_R_sp\"><field name=\"NUM\">150</field></block></value></block></next></block></statement><next><block type=\"controls_if\" id=\"ci_derecha\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_derecha_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_derecha_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_derecha_b\"><field name=\"TEXT\">derecha</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_motor\" id=\"mR_L\"><field name=\"IN1\">5</field><field name=\"IN2\">3</field><field name=\"DIR\">FORWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mR_L_sp\"><field name=\"NUM\">150</field></block></value><next><block type=\"arduino_motor\" id=\"mR_R\"><field name=\"IN1\">6</field><field name=\"IN2\">11</field><field name=\"DIR\">BACKWARD</field><value name=\"SPEED\"><block type=\"math_number\" id=\"mR_R_sp\"><field name=\"NUM\">150</field></block></value></block></next></block></statement><next><block type=\"controls_if\" id=\"ci_alto\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"ci_alto_lc\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"arduino_bt_texto\" id=\"ci_alto_a\"></block></value><value name=\"B\"><block type=\"text\" id=\"ci_alto_b\"><field name=\"TEXT\">alto</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_motor\" id=\"mS_L\"><field name=\"IN1\">5</field><field name=\"IN2\">3</field><field name=\"DIR\">STOP</field><next><block type=\"arduino_motor\" id=\"mS_R\"><field name=\"IN1\">6</field><field name=\"IN2\">11</field><field name=\"DIR\">STOP</field></block></next></block></statement></block></next></block></next></block></next></block></next></block></next></block></statement></block></statement></block></xml>",
   bienvenida_demo: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_lcd_begin\" id=\"lb1\"><field name=\"DIR\">0x27</field><next><block type=\"arduino_neopixel_begin\" id=\"nb1\"><field name=\"PIN\">6</field><field name=\"COUNT\">8</field></block></next></block></statement><statement name=\"LOOP\"><block type=\"arduino_lcd_clear\" id=\"lc0\"><next><block type=\"arduino_lcd_print\" id=\"lp1\"><field name=\"COL\">0</field><field name=\"ROW\">0</field><value name=\"TEXT\"><block type=\"text\" id=\"t1\"><field name=\"TEXT\">Hola!</field></block></value><next><block type=\"arduino_lcd_print\" id=\"lp2\"><field name=\"COL\">0</field><field name=\"ROW\">1</field><value name=\"TEXT\"><block type=\"text\" id=\"t2\"><field name=\"TEXT\">Bienvenido</field></block></value><next><block type=\"arduino_neopixel_fill\" id=\"nf1\"><value name=\"RVAL\"><block type=\"math_number\" id=\"r1\"><field name=\"NUM\">0</field></block></value><value name=\"GVAL\"><block type=\"math_number\" id=\"g1\"><field name=\"NUM\">255</field></block></value><value name=\"BVAL\"><block type=\"math_number\" id=\"b1\"><field name=\"NUM\">0</field></block></value><next><block type=\"arduino_melodia\" id=\"mel1\"><field name=\"TUNE\">VICTORIA</field><field name=\"PIN\">8</field><next><block type=\"arduino_delay\" id=\"dl1\"><value name=\"MS\"><block type=\"math_number\" id=\"ms1\"><field name=\"NUM\">2000</field></block></value><next><block type=\"arduino_lcd_clear\" id=\"lc1\"><next><block type=\"arduino_neopixel_apagar\" id=\"na1\"><next><block type=\"arduino_delay\" id=\"dl2\"><value name=\"MS\"><block type=\"math_number\" id=\"ms2\"><field name=\"NUM\">1000</field></block></value></block></next></block></next></block></next></block></next></block></next></block></next></block></next></block></next></block></statement></block></xml>",
   parpadeo_millis: "<xml xmlns=\"https://developers.google.com/blockly/xml\"><block type=\"arduino_setup_loop\" id=\"main\" x=\"20\" y=\"20\"><statement name=\"SETUP\"><block type=\"arduino_pin_mode\" id=\"pm1\"><field name=\"PIN\">13</field><field name=\"MODE\">OUTPUT</field></block></statement><statement name=\"LOOP\"><block type=\"controls_if\" id=\"ci_principal\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"lc1\"><field name=\"OP\">GTE</field><value name=\"A\"><block type=\"math_arithmetic\" id=\"resta1\"><field name=\"OP\">MINUS</field><value name=\"A\"><block type=\"arduino_millis\" id=\"mil1\"></block></value><value name=\"B\"><block type=\"variables_get\" id=\"vg_ult1\"><field name=\"VAR\">ultimo</field></block></value></block></value><value name=\"B\"><block type=\"math_number\" id=\"n1\"><field name=\"NUM\">1000</field></block></value></block></value><statement name=\"DO0\"><block type=\"variables_set\" id=\"vs_ult\"><field name=\"VAR\">ultimo</field><value name=\"VALUE\"><block type=\"arduino_millis\" id=\"mil2\"></block></value><next><block type=\"controls_ifelse\" id=\"ci_estado\"><value name=\"IF0\"><block type=\"logic_compare\" id=\"lc2\"><field name=\"OP\">EQ</field><value name=\"A\"><block type=\"variables_get\" id=\"vg_est1\"><field name=\"VAR\">estado</field></block></value><value name=\"B\"><block type=\"math_number\" id=\"n2\"><field name=\"NUM\">1</field></block></value></block></value><statement name=\"DO0\"><block type=\"arduino_digital_write\" id=\"dw_off\"><field name=\"PIN\">13</field><field name=\"STATE\">LOW</field><next><block type=\"variables_set\" id=\"vs_est0\"><field name=\"VAR\">estado</field><value name=\"VALUE\"><block type=\"math_number\" id=\"n3\"><field name=\"NUM\">0</field></block></value></block></next></block></statement><statement name=\"ELSE\"><block type=\"arduino_digital_write\" id=\"dw_on\"><field name=\"PIN\">13</field><field name=\"STATE\">HIGH</field><next><block type=\"variables_set\" id=\"vs_est1\"><field name=\"VAR\">estado</field><value name=\"VALUE\"><block type=\"math_number\" id=\"n4\"><field name=\"NUM\">1</field></block></value></block></next></block></statement></block></next></block></statement></block></statement></block></xml>"
 };
@@ -1707,11 +1863,41 @@ function cargarProyecto(input) {
 }
 
 // ========== GENERAR / DESCARGAR / SUBIR (STK500v1 WEB SERIAL) ==========
+function validarPinesPwmEnWorkspace(ws) {
+  var advertencias = [];
+  if (!ws) return advertencias;
+  var bloques = ws.getAllBlocks(false);
+  for (var i = 0; i < bloques.length; i++) {
+    var b = bloques[i];
+    if (b.type === "arduino_motor") {
+      var in1 = Number(b.getFieldValue("IN1"));
+      var in2 = Number(b.getFieldValue("IN2"));
+      var dir = b.getFieldValue("DIR");
+      if (dir === "FORWARD" && !esPinPwmNano(in1)) {
+        advertencias.push("Motor 2 pines (adelante): IN1=" + in1 + " no tiene PWM en Nano (usa 3, 5, 6, 9, 10 u 11).");
+      } else if (dir === "BACKWARD" && !esPinPwmNano(in2)) {
+        advertencias.push("Motor 2 pines (atras): IN2=" + in2 + " no tiene PWM en Nano (usa 3, 5, 6, 9, 10 u 11).");
+      }
+    } else if (b.type === "arduino_motor_en") {
+      var ena = Number(b.getFieldValue("ENA"));
+      if (!esPinPwmNano(ena)) {
+        advertencias.push("Motor 3 pines: ENA=" + ena + " no tiene PWM en Nano (usa 3, 5, 6, 9, 10 u 11).");
+      }
+    }
+  }
+  return advertencias;
+}
+
 function generarCodigo() {
   try {
     var code = Arduino.workspaceToCode(workspace);
     document.getElementById("codeArea").value = code;
-    showStatus("Codigo generado correctamente.", "info");
+    var avisosPwm = validarPinesPwmEnWorkspace(workspace);
+    if (avisosPwm.length > 0) {
+      showStatus("Código generado con aviso PWM: " + avisosPwm[0], "err");
+    } else {
+      showStatus("Codigo generado correctamente.", "info");
+    }
     return code;
   } catch (e) {
     document.getElementById("codeArea").value = "ERROR: " + e.message;
@@ -1891,6 +2077,12 @@ async function subirAAduino() {
   var code = generarCodigo();
   if (!code) return;
 
+  var avisosPwm = validarPinesPwmEnWorkspace(workspace);
+  if (avisosPwm.length > 0) {
+    showStatus("Revisa los pines PWM antes de subir: " + avisosPwm[0], "err");
+    return;
+  }
+
   var targetParts = document.getElementById("nanoTarget").value.split("|");
   var fqbn = targetParts[0];
   var baudRate = parseInt(targetParts[1], 10);
@@ -1928,7 +2120,7 @@ async function subirAAduino() {
       btn.innerHTML = '<span class="spinner"></span>Subiendo ' + pct + '%';
     });
 
-    showStatus("¡Listo! Programa subido al Arduino Nano sin conector.", "ok");
+    showStatus("¡Listo! Programa subido al Arduino Nano.", "ok");
   } catch (err) {
     showStatus("Error al subir: " + err.message, "err");
   } finally {
@@ -2082,14 +2274,10 @@ var workspace = Blockly.inject("blocklyDiv", {
   grid: { spacing: 20, length: 3, colour: "#ccc", snap: true }
 });
 
-// Incluir el bloque de tipo de variable dentro de la categoría dinámica Variables
 workspace.registerToolboxCategoryCallback("VARIABLES", function(ws) {
   var xmlList = [];
   var btnXml = Blockly.utils.xml.textToDom('<button text="Crear variable..." callbackKey="CREATE_VARIABLE"></button>');
   xmlList.push(btnXml);
-
-  var typeBlockXml = Blockly.utils.xml.textToDom('<block type="arduino_var_type"></block>');
-  xmlList.push(typeBlockXml);
 
   var varModels = ws.getVariableMap().getAllVariables();
   for (var i = 0; i < varModels.length; i++) {
@@ -2102,6 +2290,9 @@ workspace.registerToolboxCategoryCallback("VARIABLES", function(ws) {
     );
     xmlList.push(setBlock, getBlock);
   }
+
+  // Bloque opcional para forzar tipo manualmente si se desea
+  xmlList.push(Blockly.utils.xml.textToDom('<block type="arduino_var_type"></block>'));
   return xmlList;
 });
 
@@ -2117,6 +2308,32 @@ workspace.registerButtonCallback("CREATE_VARIABLE", function(button) {
   };
 });
 
+function actualizarAlertasPwmVisuales(ws) {
+  if (!ws) return;
+  var bloques = ws.getAllBlocks(false);
+  for (var i = 0; i < bloques.length; i++) {
+    var b = bloques[i];
+    if (b.type === "arduino_motor") {
+      var in1 = Number(b.getFieldValue("IN1"));
+      var in2 = Number(b.getFieldValue("IN2"));
+      var dir = b.getFieldValue("DIR");
+      var warn = null;
+      if (dir === "FORWARD" && !esPinPwmNano(in1)) {
+        warn = "Pin IN1=" + in1 + " no tiene PWM en Arduino Nano (usa 3, 5, 6, 9, 10 u 11).";
+      } else if (dir === "BACKWARD" && !esPinPwmNano(in2)) {
+        warn = "Pin IN2=" + in2 + " no tiene PWM en Arduino Nano (usa 3, 5, 6, 9, 10 u 11).";
+      }
+      if (b.setWarningText) b.setWarningText(warn);
+    } else if (b.type === "arduino_motor_en") {
+      var ena = Number(b.getFieldValue("ENA"));
+      var warnEn = !esPinPwmNano(ena)
+        ? "Pin ENA=" + ena + " no tiene PWM en Arduino Nano (usa 3, 5, 6, 9, 10 u 11)."
+        : null;
+      if (b.setWarningText) b.setWarningText(warnEn);
+    }
+  }
+}
+
 var liveCodeTimer = null;
 workspace.addChangeListener(function(event) {
   if (workspace.isDragging && workspace.isDragging()) return;
@@ -2125,6 +2342,7 @@ workspace.addChangeListener(function(event) {
   clearTimeout(liveCodeTimer);
   liveCodeTimer = setTimeout(function() {
     try {
+      actualizarAlertasPwmVisuales(workspace);
       document.getElementById("codeArea").value = Arduino.workspaceToCode(workspace);
     } catch (e) {}
   }, 300);
